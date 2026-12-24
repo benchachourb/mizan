@@ -74,7 +74,7 @@ function App() {
         <div className={menu ? 'shell open' : 'shell'}>
           <aside className="side">
             <div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" /><div><b>{me.shop.name}</b><small>Mizan · ميزان</small></div></div>
-            <nav>{pages.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? 'page' : undefined}><Icon name={p.icon} />{t(p.id)}</a>)}</nav>
+            <nav aria-label={t('pages')}>{pages.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? 'page' : undefined}><Icon name={p.icon} />{t(p.id)}</a>)}</nav>
             {tools}
             <div className="row between"><div><b>{me.name}</b><br /><small>{t(me.role)}</small></div><button onClick={() => void signOut()}><Icon name="out" size={18} /> {t('sign_out')}</button></div>
           </aside>

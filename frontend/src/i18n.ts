@@ -17,7 +17,7 @@ const WORDS = {
   dashboard: ['الرئيسية', 'Accueil', 'Home'], pos: ['البيع', 'Vendre', 'Sell'],
   sales: ['الفواتير', 'Factures', 'Invoices'], products: ['السلع', 'Produits', 'Products'],
   purchases: ['سلعة جديدة دخلت', 'Arrivages', 'Deliveries'], customers: ['الكريدي', 'Crédits', 'Credit'],
-  settings: ['المحل والعمال', 'Boutique et équipe', 'Shop and team'], menu: ['القائمة', 'Menu', 'Menu'], theme: ['المظهر', 'Thème', 'Theme'],
+  settings: ['المحل والعمال', 'Boutique et équipe', 'Shop and team'], menu: ['القائمة', 'Menu', 'Menu'], pages: ['الصفحات', 'Pages', 'Pages'], page_numbers: ['أرقام الصفحات', 'Pagination', 'Page numbers'], details_table: ['جدول', 'Tableau', 'Table'], theme: ['المظهر', 'Thème', 'Theme'],
   owner: ['صاحب المحل', 'Propriétaire', 'Owner'], manager: ['مسيّر', 'Gérant', 'Manager'], cashier: ['بائع', 'Caissier', 'Cashier'],
   days: ['يوم', 'jours', 'days'], revenue: ['المبيعات', 'Ventes', 'Sales'],
   profit: ['الربح', 'Bénéfice', 'Profit'], invoices: ['فاتورة', 'factures', 'invoices'],

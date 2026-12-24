@@ -65,7 +65,7 @@ function History({ product, onClose, changed }: { product: Product; onClose: () 
       <CountForm product={product} onSaved={() => { changed(); onClose(); }} />
       <h3>{t('history')}</h3>
       <State data={data} error={error} />
-      {data && <div className="scroll"><Table head={[t('date'), t('type'), t('qty'), t('stock'), t('note'), t('seller')]} empty={!data.length}>
+      {data && <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('date'), t('type'), t('qty'), t('stock'), t('note'), t('seller')]} empty={!data.length}>
         {data.map((m) => <tr key={m.id}><td>{time(m.created)}</td><td>{t(m.kind)}</td><td><bdi className={m.qty < 0 ? 'bad' : 'good'}>{m.qty > 0 && '+'}{number(m.qty)}</bdi></td><td>{number(m.balance)}</td><td>{m.note}</td><td>{m.user}</td></tr>)}
       </Table></div>}
     </Modal>

@@ -36,7 +36,7 @@ function Account({ first, onClose, changed }: { first: Customer; onClose: () => 
       </form>}
       {owed && <a className="button remind" href={reminder(customer, message)} target="_blank" rel="noreferrer"><Icon name="chat" /> {t('remind')}</a>}
       <State data={data} error={error} />
-      {data && <div className="scroll"><Table head={[t('date'), t('type'), t('amount'), t('note')]} empty={!data.length}>
+      {data && <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('date'), t('type'), t('amount'), t('note')]} empty={!data.length}>
         {data.map((e) => <tr key={e.id}><td>{time(e.created)}</td><td>{t(e.kind)}</td><td><bdi className={e.amount > 0 ? 'bad' : 'good'}>{e.amount > 0 && '+'}{money(e.amount)}</bdi></td><td>{e.note}</td></tr>)}
       </Table></div>}
     </Modal>

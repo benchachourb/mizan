@@ -112,7 +112,7 @@ export function Pager({ page, size, total, go }: { page: number; size: number; t
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages < 2) return null;
   return (
-    <nav className="row pager">
+    <nav className="row pager" aria-label={t('page_numbers')}>
       <button disabled={page <= 1} onClick={() => go(page - 1)}>{t('previous')}</button>
       <span>{number(page)} / {number(pages)}</span>
       <button disabled={page >= pages} onClick={() => go(page + 1)}>{t('next')}</button>

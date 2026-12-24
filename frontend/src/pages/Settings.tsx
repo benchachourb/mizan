@@ -39,7 +39,7 @@ export default function Settings() {
         </form>
       </section>
       <section className="card"><h2>{t('audit')}</h2><State {...audit} />
-        {audit.data && <div className="scroll"><Table head={[t('date'), t('name'), t('action'), t('note')]} empty={!audit.data.length}>
+        {audit.data && <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('date'), t('name'), t('action'), t('note')]} empty={!audit.data.length}>
           {audit.data.map((a) => <tr key={a.id}><td>{time(a.created)}</td><td>{a.user}</td><td>{t(a.action)}</td><td>{a.detail}</td></tr>)}</Table></div>}
       </section>
     </>

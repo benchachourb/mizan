@@ -45,7 +45,7 @@ export function DailyChart({ days }: { days: Day[] }) {
         </div>
       </div>
       {table ? (
-        <div className="scroll"><Table head={[t('date'), t('revenue'), t('profit')]}>
+        <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('date'), t('revenue'), t('profit')]}>
           {[...days].reverse().map((d) => <tr key={d.day}><td>{day(d.day)}</td><td>{money(d.revenue)}</td><td>{money(d.profit)}</td></tr>)}
         </Table></div>
       ) : (

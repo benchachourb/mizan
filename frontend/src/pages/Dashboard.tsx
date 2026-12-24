@@ -64,7 +64,7 @@ export default function Dashboard() {
           <Tile label={t('stock_value')} value={whole(data.stock_value)} />
         </div>
         {data.restock.length > 0 && <section className="card"><h2>{t('restock')}</h2><p className="muted small">{t('restock_note')}</p>
-          <div className="scroll"><Table head={[t('product_name'), t('in_stock'), t('days_left'), t('order')]}>
+          <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('product_name'), t('in_stock'), t('days_left'), t('order')]}>
             {data.restock.map((r) => <tr key={r.id}><td>{r.name}</td><td>{number(r.stock)}</td>
               <td>{r.days_left === null ? '—' : <span className={r.days_left < 3 ? 'tag bad' : 'tag'}>{number(r.days_left, 1)} {t('days')}</span>}</td><td><b>{number(r.order)}</b></td></tr>)}
           </Table></div>

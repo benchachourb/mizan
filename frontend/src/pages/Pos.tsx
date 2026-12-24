@@ -98,7 +98,7 @@ export default function Pos() {
         <div className="row searchbar"><Icon name="search" />
           <input ref={search} className="search" type="search" autoFocus={mouse} enterKeyHint="search" value={q} placeholder={t('search_products')} aria-label={t('search_products')}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void scan(); }} />
-          {boss && <button className="soft" onClick={() => setAdding({})}><Icon name="plus" /> <span>{t('new_product')}</span></button>}
+          {boss && <button className="soft" aria-label={t('new_product')} onClick={() => setAdding({})}><Icon name="plus" /> <span>{t('new_product')}</span></button>}
         </div>
         {categories.length > 1 && <div className="chips" role="group" aria-label={t('category')}>
           {['', ...categories].map((c) => <button key={c} aria-pressed={c === category} onClick={() => setCategory(c)}>{c || t('everything')}</button>)}</div>}
@@ -118,7 +118,7 @@ export default function Pos() {
           })}
         </div>
       </section>
-      <aside className={open ? 'card cart open' : 'card cart'}>
+      <aside className={open ? 'card cart open' : 'card cart'} aria-label={t('cart')}>
         <div className="row between"><h2>{t('cart')} {pieces > 0 && <span className="tag">{number(pieces)}</span>}</h2>
           <button className="ghost only-phone" aria-label={t('close')} onClick={() => setOpen(false)}><Icon name="close" /></button></div>
         {!cart.length && <div className="empty muted"><Icon name="sell" size={44} /><p>{t('empty_cart')}</p></div>}
