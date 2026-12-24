@@ -1,3 +1,4 @@
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useI18n } from '../i18n';
@@ -15,6 +16,7 @@ export default function Pos() {
   const { me } = useSession();
   const boss = me.role !== 'cashier';
   const toast = useToast();
+  const [moving] = useAutoAnimate<HTMLUListElement>({ duration: 180 });
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [categories, setCategories] = useState<string[]>([]);
@@ -113,7 +115,7 @@ export default function Pos() {
               <button key={p.id} className={`product${qty ? ' picked' : ''}${p.stock ? '' : ' out'}`} disabled={locked} onClick={() => addOne(p)}>
                 <Avatar text={p.name} seed={p.category} /><b>{p.name}</b><strong>{money(p.price)}</strong>
                 {p.stock <= p.min_stock && <small className="bad">{p.stock ? `${t('only_left')} ${number(p.stock)}` : t('out')}</small>}
-                {qty && <span className="count">{number(qty)}</span>}
+                {qty && <span key={qty} className="count">{number(qty)}</span>}
               </button>);
           })}
         </div>
@@ -122,7 +124,7 @@ export default function Pos() {
         <div className="row between"><h2>{t('cart')} {pieces > 0 && <span className="tag">{number(pieces)}</span>}</h2>
           <button className="ghost only-phone" aria-label={t('close')} onClick={() => setOpen(false)}><Icon name="close" /></button></div>
         {!cart.length && <div className="empty muted"><Icon name="sell" size={44} /><p>{t('empty_cart')}</p></div>}
-        <ul>{cart.map(({ product: p, qty }) => (
+        <ul ref={moving}>{cart.map(({ product: p, qty }) => (
           <li key={p.id}><div><b>{p.name}</b><small className="muted">{money(p.price * qty)}</small></div>
             <div className="row stepper">
               <button disabled={locked} aria-label={`− ${p.name}`} onClick={() => setQty(p, (n) => n - 1)}>{qty > 1 ? '−' : <Icon name="trash" size={18} />}</button>
