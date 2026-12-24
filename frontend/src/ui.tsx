@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError } from './api';
 import { useI18n } from './i18n';
 import { Icon } from './icons';
 import { useProgress } from './progress';
-import type { Me } from './types';
+import type { Me, Page, Product } from './types';
+import { sameCode, searchCode } from './scanner';
 
 export const Session = createContext<{ me: Me; setMe: (me: Me) => void }>(null!);
 export const useSession = () => useContext(Session);
@@ -35,6 +36,12 @@ export function useDebounced<T>(value: T, ms = 250): T {
   return late;
 }
 
+/** The product with exactly this barcode. */
+export async function byCode(code: string): Promise<Product | undefined> {
+  const { items } = await api<Page<Product>>(`products?size=200&all=true&q=${encodeURIComponent(searchCode(code))}`);
+  return items.find((p) => p.sku === code) ?? items.find((p) => sameCode(p.sku, code));
+}
+
 /** Run a server action with a busy flag and translated errors. */
 export function useAction() {
   const [busy, setBusy] = useState(false);
@@ -64,7 +71,7 @@ export function parseMoney(text: string): number | null {
 export const moneyText = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 export const MONEY = { inputMode: 'decimal', pattern: '\\d{1,8}([.,]\\d{1,2})?', autoComplete: 'off' } as const;
 
-export function Field({ label, ...props }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
+export function Field({ label, ...props }: { label: string } & ComponentProps<'input'>) {
   return <label className="field"><span>{label}</span><input required {...props} /></label>;
 }
 

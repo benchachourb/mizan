@@ -1,9 +1,25 @@
+import { useState } from 'react';
 import { api } from '../api';
+import { Icon } from '../icons';
+import { beep, useScanner } from '../scanner';
 import { useI18n } from '../i18n';
 import { Field, formText, State, Table, useAction, useLoad, useSession } from '../ui';
 import type { AuditRow, Member, Role, Shop } from '../types';
 
 const ROLES: Role[] = ['cashier', 'manager', 'owner'];
+
+/** Lets the shopkeeper check that the barcode reader is connected and reads correctly. */
+function ReaderTest() {
+  const { t } = useI18n();
+  const [codes, setCodes] = useState<string[]>([]);
+  useScanner((code) => { beep(true); setCodes((old) => [code, ...old].slice(0, 3)); });
+  return (
+    <section className="card reader"><h2>{t('reader')}</h2><p className="muted">{t('reader_help')}</p>
+      <div className={codes.length ? 'reading ok' : 'reading'} role="status" key={codes.length + (codes[0] ?? '')}><Icon name="barcode" size={28} />
+        {codes.length ? <><b>{t('reader_works')}</b><bdi className="code">{codes[0]}</bdi></> : <span>{t('reader_wait')}</span>}</div>
+    </section>
+  );
+}
 
 export default function Settings() {
   const { t, time } = useI18n();
@@ -25,6 +41,7 @@ export default function Settings() {
           <button className="primary" disabled={busy}>{t('save')}</button>
         </form>
       </section>
+      <ReaderTest />
       <section className="card"><h2>{t('team')}</h2><State {...team} />
         {team.data && <Table head={[t('name'), t('login'), t('role'), t('status')]}>
           {team.data.map((m) => <tr key={m.id}><td><b>{m.name}</b></td><td><bdi>{m.email}</bdi></td>

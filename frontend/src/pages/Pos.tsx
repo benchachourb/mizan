@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
-import { Avatar, codeOf, MONEY, parseMoney, State, useDebounced, useLoad, useSession, useToast } from '../ui';
+import { beep, collect, useScanner } from '../scanner';
+import { Avatar, byCode, codeOf, MONEY, parseMoney, State, useDebounced, useLoad, useSession, useToast } from '../ui';
 import type { Customer, Page, Product, Sale } from '../types';
 import { Done, Pay } from './Pay';
 import { ProductEditor, StockCount } from './Products';
@@ -32,6 +33,7 @@ export default function Pos() {
   const [busy, setBusy] = useState(false);
   const [uncertain, setUncertain] = useState(false); // sent, but no answer: only a retry is safe
   const [done, setDone] = useState<{ sale: Sale; change: number } | null>(null);
+  const [read, setRead] = useState<{ name: string; at: number } | null>(null); // the last barcode read
   const [invoice, setInvoice] = useState<Sale | null>(null);
   const requestId = useRef(newId());
   const search = useRef<HTMLInputElement>(null);
@@ -72,6 +74,23 @@ export default function Pos() {
       if (product) { addOne(product); setQ(''); } else if (!found.length) { if (boss) create(code); else toast(t('not_found'), true); }
     } catch (e) { toast(t(codeOf(e)), true); }
   };
+  // The barcode reader: works wherever the cursor is, one code after the other.
+  const readCode = async (code: string) => {
+    if (locked || paying || adding || counting) { beep(false); toast(t('finish_first'), true); return; }
+    if (done || invoice) finish(); // the next customer's first product
+    try {
+      const product = await byCode(code);
+      if (product?.active) {
+        const enough = (cart.find((l) => l.product.id === product.id)?.qty ?? 0) < product.stock;
+        beep(enough); addOne(product); setRead({ name: product.name, at: Date.now() });
+      } else {
+        beep(false);
+        if (product) toast(`${product.name}: ${t('inactive')}`, true); else if (boss) create(code); else toast(`${t('not_found')}: ${code}`, true);
+      }
+    } catch (e) { beep(false); toast(t(codeOf(e)), true); }
+  };
+  useScanner(readCode);
+  useEffect(() => { const code = collect(); if (code) void readCode(code); }, []);
   const create = (text: string) => setAdding(/^\d{6,}$/.test(text) ? { sku: text } : { name: text });
 
   const submit = async (paid: number, customer: number | null, change: number) => {
@@ -102,6 +121,7 @@ export default function Pos() {
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void scan(); }} />
           {boss && <button className="soft" aria-label={t('new_product')} onClick={() => setAdding({})}><Icon name="plus" /> <span>{t('new_product')}</span></button>}
         </div>
+        <p className="scan-line small muted" role="status" key={read?.at}><Icon name="barcode" size={20} />{read ? <span>{t('last_read')} <b>{read.name}</b></span> : t('scan_ready')}</p>
         {categories.length > 1 && <div className="chips" role="group" aria-label={t('category')}>
           {['', ...categories].map((c) => <button key={c} aria-pressed={c === category} onClick={() => setCategory(c)}>{c || t('everything')}</button>)}</div>}
         <State data={data} error={error} />

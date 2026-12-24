@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
-import { Field, formText, Modal, MONEY, moneyText, parseMoney, State, Table, useAction, useDebounced, useLoad } from '../ui';
+import { beep, useScanner } from '../scanner';
+import { byCode, codeOf, Field, formText, Modal, MONEY, moneyText, parseMoney, State, Table, useAction, useDebounced, useLoad, useToast } from '../ui';
 import type { Page, Product, Purchase } from '../types';
 
 function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
@@ -12,6 +13,16 @@ function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
   const [lines, setLines] = useState<{ product: Product; qty: string; cost: string }[]>([]);
   const found = useLoad<Page<Product>>(`products?size=8&q=${encodeURIComponent(useDebounced(q))}`);
   const change = (i: number, part: { qty?: string; cost?: string }) => setLines(lines.map((l, n) => (n === i ? { ...l, ...part } : l)));
+  const toast = useToast();
+  useScanner(async (code) => { // each reading is one more piece received
+    try {
+      const p = await byCode(code);
+      beep(!!p);
+      if (!p) { toast(`${t('not_found')}: ${code}`, true); return; }
+      setLines((old) => (old.some((l) => l.product.id === p.id) ? old.map((l) => (l.product.id === p.id ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l))
+        : [...old, { product: p, qty: '1', cost: moneyText(p.cost ?? 0) }]));
+    } catch (e) { beep(false); toast(t(codeOf(e)), true); }
+  });
   const total = lines.reduce((sum, l) => sum + (Number(l.qty) || 0) * (parseMoney(l.cost) ?? 0), 0);
   return (
     <Modal title={t('new_purchase')} onClose={() => onDone(false)} wide>

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
-import { Avatar, Field, formText, Modal, MONEY, moneyText, Pager, parseMoney, State, Table, useAction, useDebounced, useLoad } from '../ui';
+import { beep, useScanner } from '../scanner';
+import { Avatar, byCode, codeOf, Field, formText, Modal, MONEY, moneyText, Pager, parseMoney, State, Table, useAction, useDebounced, useLoad, useToast } from '../ui';
 import type { Move, Page, Product } from '../types';
 
 export function ProductEditor({ product, start, categories, onClose, onSaved }: {
@@ -10,6 +11,8 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
 }) {
   const { t } = useI18n();
   const { busy, run } = useAction();
+  const sku = useRef<HTMLInputElement>(null), more = useRef<HTMLDetailsElement>(null);
+  useScanner((code) => { more.current!.open = true; sku.current!.value = code; beep(true); });
   return (
     <Modal title={product ? product.name : t('new_product')} onClose={onClose}>
       <form className="form" onSubmit={(e) => {
@@ -23,8 +26,8 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
         <div className="columns tight"><Field label={t('price')} name="price" {...MONEY} defaultValue={product && moneyText(product.price)} />
           {!product && <Field label={t('how_many')} name="stock" type="number" inputMode="numeric" min={0} max={100000} />}
           <Field label={t('cost')} name="cost" {...MONEY} required={false} defaultValue={product?.cost ? moneyText(product.cost) : ''} /></div>
-        <details open={!!start?.sku}><summary>{t('more_options')}</summary><div className="form">
-          <Field label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
+        <details ref={more} open={!!start?.sku}><summary>{t('more_options')}</summary><div className="form">
+          <Field ref={sku} label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
           <Field label={t('category')} name="category" defaultValue={product?.category} maxLength={60} required={false} list="categories" autoComplete="off" />
           <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           <Field label={t('min_stock')} name="min_stock" type="number" inputMode="numeric" min={0} max={100000} defaultValue={product?.min_stock ?? 3} />
@@ -80,6 +83,12 @@ export default function Products() {
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [history, setHistory] = useState<Product | null>(null);
+  const toast = useToast();
+  const [code, setCode] = useState('');
+  useScanner(async (read) => { // on this page a code opens the product, or a new one with its barcode filled in
+    if (history) { beep(false); return; }
+    try { const found = await byCode(read); beep(!!found); setCode(read); setEdit(found ?? 'new'); } catch (e) { beep(false); toast(t(codeOf(e)), true); }
+  });
   const { data, error, reload } = useLoad<Page<Product>>(`products?q=${encodeURIComponent(useDebounced(q))}&low=${low}&all=${all}&page=${page}`);
   return (
     <>
@@ -100,7 +109,7 @@ export default function Products() {
           <button className={p.stock <= p.min_stock ? 'stock bad' : 'stock'} onClick={() => setHistory(p)}><small>{t('in_stock')}</small><b>{number(p.stock)}</b></button>
           <button className="ghost" aria-label={`${t('edit')} ${p.name}`} onClick={() => setEdit(p)}><Icon name="edit" /></button></li>)}
       </ul><Pager page={page} size={50} total={data.total} go={setPage} /></section>}
-      {edit && <ProductEditor product={edit === 'new' ? undefined : edit} categories={[...new Set(data?.items.map((p) => p.category).filter(Boolean))]} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void reload(); }} />}
+      {edit && <ProductEditor product={edit === 'new' ? undefined : edit} start={{ sku: code }} categories={[...new Set(data?.items.map((p) => p.category).filter(Boolean))]} onClose={() => { setEdit(null); setCode(''); }} onSaved={() => { setEdit(null); setCode(''); void reload(); }} />}
       {history && <History product={history} onClose={() => setHistory(null)} changed={() => void reload()} />}
     </>
   );

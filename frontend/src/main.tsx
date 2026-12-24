@@ -1,6 +1,4 @@
-import '@fontsource/ibm-plex-sans-arabic/400.css';
-import '@fontsource/ibm-plex-sans-arabic/600.css';
-import '@fontsource/ibm-plex-sans-arabic/700.css';
+import '@fontsource-variable/readex-pro';
 import './style.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { flushSync } from 'react-dom';
@@ -16,6 +14,7 @@ import Purchases from './pages/Purchases';
 import Sales from './pages/Sales';
 import Settings from './pages/Settings';
 import { Icon, type IconName } from './icons';
+import { beep, keep, useScanner } from './scanner';
 import { codeOf, Loading, Session, Toast } from './ui';
 import type { Me, Role } from './types';
 
@@ -30,6 +29,12 @@ const PAGES: { id: string; icon: IconName; level: number; tab?: boolean; view: (
 function useSaved<T extends string>(key: string, first: T): [T, (value: T) => void] {
   const [value, setValue] = useState<T>(() => { try { return (localStorage.getItem(key) as T) || first; } catch { return first; } });
   return [value, (next) => { setValue(next); try { localStorage.setItem(key, next); } catch { /* private mode */ } }];
+}
+
+/** On a page that has no use for a barcode, reading one starts a sale. */
+function ScanAnywhere() {
+  useScanner((code) => { if (document.querySelector('dialog[open]')) beep(false); else { keep(code); location.hash = 'pos'; } });
+  return null;
 }
 
 function App() {
@@ -81,6 +86,7 @@ function App() {
     const signOut = () => api('logout', {}).then(() => setMe(null), (e) => notify(t(codeOf(e)), true));
     body = (
       <Session value={{ me, setMe }}>
+        <ScanAnywhere />
         <div className={menu ? 'shell open' : 'shell'}>
           <aside className="side">
             <div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" /><div><b>{me.shop.name}</b><small>Mizan · ميزان</small></div></div>

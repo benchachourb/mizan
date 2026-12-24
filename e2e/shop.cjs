@@ -144,6 +144,46 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   // The cashier sees three pages only, and every page fits a phone in Arabic.
   const cashier = await open('cashier@demo.dz', { width: 390, height: 800 });
   assert.deepEqual(await cashier.locator('.tabs a').allInnerTexts(), ['Sell', 'Credit', 'Invoices']);
+  // A handheld barcode reader types fast, wherever the cursor is.
+  const till = await open('owner@demo.dz');
+  const read = async (code, end = true) => { await till.keyboard.type(code); if (end) await till.keyboard.press('Enter'); };
+  const qty = (n) => till.waitForFunction((n) => document.querySelector('.cart .stepper input')?.value === n, String(n));
+  await till.locator('.chart').waitFor();
+  await read('6130000001'); // from the dashboard: opens the sale with the product in it
+  await qty(1);
+  await till.locator('.cart h2').click(); // the cursor is nowhere
+  await read('6130000001'); await qty(2);
+  await till.locator('.search').focus();
+  await read('6130000001'); await read('6130000001'); await qty(4); // two in a row
+  assert.equal(await till.locator('.search').inputValue(), '');
+  await read('6130000001', false); await qty(5); // a reader that sends no Enter
+  await till.locator('.cart .stepper input').focus();
+  await read('6130000001'); await qty(6); // the code does not end up in the quantity
+  // The reader thinks the keyboard is American, the computer is set to French.
+  await till.evaluate(() => { for (const d of '6130000001') document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'à&é"\'(-è_ç'[d], code: `Digit${d}`, bubbles: true })); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await qty(7);
+  // A person typing is not a reader.
+  await till.locator('.search').pressSequentially('6130000002', { delay: 110 });
+  assert.equal(await till.locator('.search').inputValue(), '6130000002');
+  await till.locator('.search').fill('');
+  await read('3017620422003'); // unknown goods: a new product with its barcode
+  assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '3017620422003');
+  await till.getByLabel('Product', { exact: true }).focus();
+  await read('5449000000996');
+  assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '5449000000996');
+  assert.equal(await till.getByLabel('Product', { exact: true }).inputValue(), '');
+  await till.getByRole('button', { name: 'Close' }).last().click();
+  await pay(till); await till.locator('.done').waitFor();
+  await read('6130000001'); await qty(1); // the next customer
+  assert.equal(await till.locator('dialog').count(), 0);
+  await go(till, 'products'); await read('6130000001');
+  assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '6130000001');
+  await till.goto(`${URL}#purchases`); await till.reload(); await till.getByRole('button', { name: 'Record a delivery' }).click();
+  await read('6130000001'); await read('6130000001');
+  await till.waitForFunction(() => document.querySelector('.line input')?.value === '2');
+  await till.goto(`${URL}#settings`); await till.reload(); await till.locator('.reader').waitFor();
+  await read('ABC-12345'); await till.locator('.reader .code', { hasText: 'ABC-12345' }).waitFor();
+
   const phone = await open('manager@demo.dz', { width: 390, height: 800 });
   await phone.evaluate(() => localStorage.setItem('lang', 'ar'));
   await phone.reload();
