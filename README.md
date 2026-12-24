@@ -5,6 +5,8 @@
 A multi-shop management platform for small retailers: point of sale, stock, purchases, customer credit,
 invoices with VAT, profit reports and a reorder forecast. Arabic (RTL), French and English.
 
+**[Live demo](https://mizan-demo-ydcu.onrender.com)**: one click to enter. The first visit can take about a minute while the free server wakes up.
+
 ![Dashboard](docs/dashboard.webp)
 ![Point of sale](docs/pos.webp)
 
