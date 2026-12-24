@@ -83,6 +83,7 @@ summary{cursor:pointer;color:var(--brand);font-weight:600;padding:8px 0}.pager{j
 
 .pos{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:22px;align-items:start}.pos>section{display:grid;gap:16px;min-width:0}
 .searchbar{position:relative;flex-wrap:nowrap}.searchbar>.icon{position:absolute;inset-inline-start:16px;color:var(--muted);pointer-events:none}.searchbar .search{min-height:54px;padding-inline-start:48px;border-radius:var(--r)}.searchbar button{min-height:54px;border-radius:var(--r)}
+.barcode{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:end}.barcode p{grid-column:1/-1}.barcode button[aria-pressed=true]{border-color:var(--brand)}
 .scan-line{display:flex;align-items:center;gap:8px;margin-top:-4px}.scan-line:has(b){color:var(--text);animation:change .25s cubic-bezier(.22,1,.36,1)}.scan-line:has(b) .icon{color:var(--good)}
 .reading{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:16px;padding:16px;border-radius:var(--r);background:var(--raised);color:var(--muted)}.reading.ok{background:var(--soft);color:var(--on-soft);animation:change .25s cubic-bezier(.22,1,.36,1)}.reading .code{font-variant-numeric:tabular-nums;margin-inline-start:auto}
 .pos .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}

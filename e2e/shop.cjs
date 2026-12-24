@@ -169,7 +169,10 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await read('3017620422003'); // unknown goods: a new product with its barcode
   assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '3017620422003');
   await till.getByLabel('Product', { exact: true }).focus();
+  await till.getByRole('button', { name: 'Scan', exact: true }).click();
+  await till.getByText('Pass the product').waitFor();
   await read('5449000000996');
+  await till.getByText('Barcode read').waitFor();
   assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '5449000000996');
   assert.equal(await till.getByLabel('Product', { exact: true }).inputValue(), '');
   await till.getByRole('button', { name: 'Close' }).last().click();

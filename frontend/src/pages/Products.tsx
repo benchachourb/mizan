@@ -11,8 +11,9 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
 }) {
   const { t } = useI18n();
   const { busy, run } = useAction();
-  const sku = useRef<HTMLInputElement>(null), more = useRef<HTMLDetailsElement>(null);
-  useScanner((code) => { more.current!.open = true; sku.current!.value = code; beep(true); });
+  const sku = useRef<HTMLInputElement>(null);
+  const [reader, setReader] = useState<'' | 'wait' | 'ok'>(''); // the button only shows that the page is ready: reading works without it
+  useScanner((code) => { sku.current!.value = code; setReader('ok'); beep(true); });
   return (
     <Modal title={product ? product.name : t('new_product')} onClose={onClose}>
       <form className="form" onSubmit={(e) => {
@@ -22,12 +23,14 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
           tax_rate: Number(f.tax_rate), min_stock: Number(f.min_stock), ...(product ? { active: !!f.active } : { stock: Number(f.stock) }),
         }, product ? 'PUT' : 'POST')), 'saved');
       }}>
+        <div className="barcode"><Field ref={sku} label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
+          <button type="button" className="soft" aria-pressed={reader === 'wait'} onClick={(e) => { e.currentTarget.focus(); setReader('wait'); }}><Icon name="barcode" /> {t('scan_it')}</button>
+          <p className={reader === 'ok' ? 'small good' : 'small muted'} role="status">{t(reader === 'ok' ? 'scan_done' : reader === 'wait' ? 'scan_wait' : 'scan_hint')}</p></div>
         <Field label={t('product_name')} name="name" defaultValue={product?.name ?? start?.name} maxLength={120} autoFocus autoComplete="off" />
         <div className="columns tight"><Field label={t('price')} name="price" {...MONEY} defaultValue={product && moneyText(product.price)} />
           {!product && <Field label={t('how_many')} name="stock" type="number" inputMode="numeric" min={0} max={100000} />}
           <Field label={t('cost')} name="cost" {...MONEY} required={false} defaultValue={product?.cost ? moneyText(product.cost) : ''} /></div>
-        <details ref={more} open={!!start?.sku}><summary>{t('more_options')}</summary><div className="form">
-          <Field ref={sku} label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
+        <details><summary>{t('more_options')}</summary><div className="form">
           <Field label={t('category')} name="category" defaultValue={product?.category} maxLength={60} required={false} list="categories" autoComplete="off" />
           <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           <Field label={t('min_stock')} name="min_stock" type="number" inputMode="numeric" min={0} max={100000} defaultValue={product?.min_stock ?? 3} />
