@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
-from .config import DATABASE_URL
+from . import config
 from .models import Base
 from .routers import account, reports, sales, stock
 from .security import LoginLimiter
@@ -26,9 +26,12 @@ def make_sessions(url: str) -> sessionmaker:
     return sessionmaker(engine, expire_on_commit=False)
 
 
-def create_app(database_url: str = DATABASE_URL) -> FastAPI:
+def create_app(database_url: str | None = None) -> FastAPI:
+    if database_url is None and config.DEMO:
+        from .demo import prepare
+        database_url = prepare()
     app = FastAPI(title="Mizan API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
-    app.state.sessions = make_sessions(database_url)
+    app.state.sessions = make_sessions(database_url or config.DATABASE_URL)
     app.state.limiter = LoginLimiter()
 
     @app.middleware("http")

@@ -4,7 +4,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
-from ..config import ALLOW_SIGNUP, COOKIE_SECURE
+from .. import config
 from ..models import AuditLog, LoginSession, Shop, User
 from ..schemas import LoginIn, RegisterIn, ShopIn, UserEdit, UserIn
 from ..security import (
@@ -36,17 +36,27 @@ def me_out(u: User) -> dict:
     return {**user_out(u), "shop": shop_out(u.shop)}
 
 
+def not_in_demo() -> None:
+    if config.DEMO:
+        fail("demo_readonly", 403)
+
+
+@router.get("/config")
+def public_config():
+    return {"demo": config.DEMO, "signup": config.ALLOW_SIGNUP}
+
+
 def sign_in(db: Session, user: User, response: Response) -> dict:
     token = open_session(db, user)
     db.commit()
     response.set_cookie(COOKIE, token, max_age=int(LIFETIME.total_seconds()), httponly=True,
-                        samesite="strict", secure=COOKIE_SECURE)
+                        samesite="strict", secure=config.COOKIE_SECURE)
     return me_out(user)
 
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, response: Response, db: Session = Depends(get_db)):
-    if not ALLOW_SIGNUP:
+    if not config.ALLOW_SIGNUP:
         fail("signup_closed", 403)
     user = User(shop=Shop(name=data.shop_name), name=data.name, email=data.email, role="owner",
                 password=hash_password(data.password))
@@ -61,7 +71,8 @@ def register(data: RegisterIn, response: Response, db: Session = Depends(get_db)
 @router.post("/login")
 def login(data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     limiter = request.app.state.limiter
-    limiter.check(data.email)
+    if not config.DEMO:  # demo passwords are public: a lockout would only block other visitors
+        limiter.check(data.email)
     user = db.scalar(select(User).where(User.email == data.email))
     correct = check_password(data.password, user.password if user else NOBODY)
     if not (user and correct and user.active):
@@ -83,7 +94,7 @@ def me(user: User = Depends(current_user)):
     return me_out(user)
 
 
-@router.put("/shop")
+@router.put("/shop", dependencies=[Depends(not_in_demo)])
 def edit_shop(data: ShopIn, user: User = Depends(require("owner")), db: Session = Depends(get_db)):
     for key, value in data.model_dump().items():
         setattr(user.shop, key, value)
@@ -97,7 +108,7 @@ def team(user: User = Depends(require("owner")), db: Session = Depends(get_db)):
     return [user_out(u) for u in db.scalars(select(User).where(User.shop_id == user.shop_id).order_by(User.id))]
 
 
-@router.post("/team", status_code=201)
+@router.post("/team", status_code=201, dependencies=[Depends(not_in_demo)])
 def add_member(data: UserIn, user: User = Depends(require("owner")), db: Session = Depends(get_db)):
     member = User(shop_id=user.shop_id, name=data.name, email=data.email, role=data.role,
                   password=hash_password(data.password))
@@ -111,7 +122,7 @@ def add_member(data: UserIn, user: User = Depends(require("owner")), db: Session
     return user_out(member)
 
 
-@router.put("/team/{member_id}")
+@router.put("/team/{member_id}", dependencies=[Depends(not_in_demo)])
 def edit_member(member_id: int, data: UserEdit, user: User = Depends(require("owner")),
                 db: Session = Depends(get_db)):
     if member_id == user.id:

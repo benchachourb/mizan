@@ -1,5 +1,7 @@
 # Mizan · ميزان
 
+[![CI](https://github.com/benchachourb/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/benchachourb/mizan/actions/workflows/ci.yml)
+
 A multi-shop management platform for small retailers: point of sale, stock, purchases, customer credit,
 invoices with VAT, profit reports and a reorder forecast. Arabic (RTL), French and English.
 
@@ -25,6 +27,22 @@ uvicorn --factory app.main:create_app             # http://127.0.0.1:8000
 
 Demo accounts, password `demo1234`: `owner@demo.dz`, `manager@demo.dz`, `cashier@demo.dz`.
 API docs: `/api/docs`. With Docker: `DB_PASSWORD=choose-one docker compose up --build`.
+
+## Put the demo online
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/benchachourb/mizan)
+
+`render.yaml` starts a free public demo: one-click sign-in, no sign-up, and team and shop settings locked. Its data is
+generated and returns to the original after every restart. For a real shop, use PostgreSQL through `DATABASE_URL`
+and leave `DEMO` unset.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `DATABASE_URL` | PostgreSQL or SQLite address | `sqlite:///mizan.db` |
+| `COOKIE_SECURE` | `1` behind HTTPS | `0` |
+| `ALLOW_SIGNUP` | `0` stops new shops from registering | `1` |
+| `DEMO` | `1` for the public demo | `0` |
+| `APP_TIMEZONE` | time zone for daily reports | `Africa/Algiers` |
 
 ## On a phone
 

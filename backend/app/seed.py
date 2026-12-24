@@ -36,7 +36,7 @@ CUSTOMERS = ["أمين ب.", "سعاد ك.", "مقهى الساحة", "كريم 
 
 def seed(db: Session, days: int = 90) -> None:
     rng = random.Random(7)
-    shop = Shop(name="سوبيرات النجمة", address="12 شارع الاستقلال، الجزائر", phone="0550 00 00 00")
+    shop = Shop(name="سوبيرات النجمة", address="12 شارع الاستقلال، الجزائر", phone="0000 00 00 00")
     password = hash_password(PASSWORD)
     owner, manager, cashier = (
         User(shop=shop, name=name, email=f"{role}@demo.dz", role=role, password=password)
@@ -49,7 +49,7 @@ def seed(db: Session, days: int = 90) -> None:
                 price=price * 100, tax_rate=tax, stock=0, min_stock=popularity * 2)
         for i, (name, category, cost, price, tax, popularity) in enumerate(PRODUCTS, 1)
     ]
-    customers = [Customer(shop_id=shop.id, name=n, phone=f"0550 00 00 {i:02}", balance=0)
+    customers = [Customer(shop_id=shop.id, name=n, phone=f"0000 00 00 {i:02}", balance=0)
                  for i, n in enumerate(CUSTOMERS, 1)]
     db.add_all(products + customers)
     db.flush()

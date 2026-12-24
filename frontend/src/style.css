@@ -69,7 +69,7 @@ dialog::backdrop{background:#0008}dialog footer{margin-top:16px}.invoice{display
 
 .outside{min-height:100vh;padding:18px;display:grid;grid-template-rows:auto 1fr}.outside>.tools{width:190px;justify-self:end}
 .login{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:40px;align-items:center;max-width:980px;width:100%;margin:auto}
-.pitch h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.25;margin:14px 0}.pitch p{font-size:1.15rem;color:var(--muted)}.login form{display:grid;gap:14px;padding:28px}
+.pitch h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.25;margin:14px 0}.pitch p{font-size:1.15rem;color:var(--muted)}.pitch .demo{display:grid;gap:12px;margin-top:22px}.pitch .demo p{font-size:.85rem}.login form{display:grid;gap:14px;padding:28px}
 
 @media(max-width:1050px){.pos{grid-template-columns:1fr}.cart{position:static}}
 @media(max-width:800px){.tiles{grid-template-columns:1fr 1fr}.tile{padding:13px}.tile strong{font-size:1.2rem}.shell{display:block}.menu{display:block;margin:12px 14px 0}.side{display:none}.open .side{display:flex;position:static;height:auto}}

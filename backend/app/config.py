@@ -1,7 +1,17 @@
 import os
 from zoneinfo import ZoneInfo
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///mizan.db")
+
+def database_url(url: str) -> str:
+    """Hosts hand out postgres:// or postgresql:// addresses; SQLAlchemy needs the driver's name."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
+
+
+DATABASE_URL = database_url(os.getenv("DATABASE_URL", "sqlite:///mizan.db"))
 TIMEZONE = ZoneInfo(os.getenv("APP_TIMEZONE", "Africa/Algiers"))
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"  # set to 1 behind HTTPS
 ALLOW_SIGNUP = os.getenv("ALLOW_SIGNUP", "1") == "1"
+DEMO = os.getenv("DEMO", "0") == "1"  # public showcase, see demo.py
