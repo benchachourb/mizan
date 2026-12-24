@@ -1,0 +1,57 @@
+from fastapi.testclient import TestClient
+
+from .conftest import member, new_shop, product, sell
+
+
+def test_shops_never_see_each_other(app, owner):
+    pid = product(owner)
+    sale = sell(owner, pid).json()["id"]
+    cid = owner.post("/api/customers", json={"name": "A"}).json()["id"]
+    other = new_shop(app, "other@test.dz")
+    assert other.get("/api/products").json()["total"] == 0
+    assert other.get("/api/sales").json()["total"] == 0
+    assert other.get("/api/customers").json() == []
+    for path in (f"products/{pid}/moves", f"sales/{sale}", f"customers/{cid}/ledger"):
+        assert other.get(f"/api/{path}").status_code == 404
+    assert sell(other, pid).status_code == 404
+    assert other.post(f"/api/sales/{sale}/refund").status_code == 404
+    assert other.post(f"/api/products/{pid}/adjust", json={"delta": 1, "note": "x"}).status_code == 404
+    assert other.post(f"/api/customers/{cid}/pay", json={"amount": 1}).status_code == 404
+
+
+def test_cashier_limits(app, owner):
+    pid, cashier = product(owner), member(app, owner, "cashier")
+    sale = sell(owner, pid).json()["id"]
+    assert "cost" not in cashier.get("/api/products").json()["items"][0]
+    for path in ("reports", "team", "audit", "purchases", "sales.csv", f"products/{pid}/moves"):
+        assert cashier.get(f"/api/{path}").status_code == 403
+    assert cashier.post(f"/api/sales/{sale}/refund").status_code == 403
+    assert cashier.get(f"/api/sales/{sale}").status_code == 404
+    assert cashier.get("/api/sales").json()["total"] == 0
+
+
+def test_manager_cannot_manage_team(app, owner):
+    manager = member(app, owner, "manager")
+    assert manager.get("/api/reports").status_code == 200
+    assert manager.get("/api/team").status_code == 403
+
+
+def test_disabled_member_is_signed_out(app, owner):
+    cashier = member(app, owner, "cashier")
+    uid = cashier.get("/api/me").json()["id"]
+    owner.put(f"/api/team/{uid}", json={"role": "cashier", "active": False}).raise_for_status()
+    assert cashier.get("/api/me").status_code == 401
+    me = owner.get("/api/me").json()["id"]
+    assert owner.put(f"/api/team/{me}", json={"role": "cashier", "active": True}).status_code == 409
+
+
+def test_sessions(app, owner):
+    assert TestClient(app).get("/api/products").status_code == 401
+    assert TestClient(app).post("/api/login", json={}).status_code == 403  # missing header
+    owner.post("/api/logout")
+    assert owner.get("/api/me").status_code == 401
+
+
+def test_login_limit(app, owner):
+    data = {"email": "owner@test.dz", "password": "wrong"}
+    assert [owner.post("/api/login", json=data).status_code for _ in range(11)] == [401] * 10 + [429]

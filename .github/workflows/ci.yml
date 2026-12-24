@@ -1,0 +1,56 @@
+name: CI
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: mizan }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest -q
+      - run: python -m pytest -q
+        env: { TEST_DATABASE_URL: "postgresql+psycopg://postgres:test@localhost/mizan" }
+  frontend:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm run build
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: pip install -r backend/requirements.txt
+      - run: npm ci && npm run build
+        working-directory: frontend
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+        working-directory: e2e
+      - run: bash e2e/run.sh
+  docker:
+    runs-on: ubuntu-latest
+    env: { DB_PASSWORD: ci-only }
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach
+      - run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:8000/api/health
+      - run: docker compose exec -T app python -m app.seed
+      - run: curl --fail --silent http://127.0.0.1:8000/ | grep -q root
+      - if: failure()
+        run: docker compose logs
