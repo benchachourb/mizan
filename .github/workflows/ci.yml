@@ -43,6 +43,9 @@ jobs:
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
         working-directory: e2e
       - run: bash e2e/run.sh
+      - run: npm run build:browser
+        working-directory: frontend
+      - run: node e2e/browser.cjs
   docker:
     runs-on: ubuntu-latest
     env: { DB_PASSWORD: ci-only }
@@ -52,11 +55,5 @@ jobs:
       - run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:8000/api/health
       - run: docker compose exec -T app python -m app.seed
       - run: curl --fail --silent http://127.0.0.1:8000/ | grep -q root
-      - name: Demo mode, as on Render
-        run: |
-          docker build --quiet --tag demo .
-          docker run --detach --name demo --memory 512m --cpus 0.5 -e DEMO=1 -e PORT=10000 -p 10000:10000 demo
-          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:10000/api/config
-          curl --fail --silent -H 'X-Mizan: 1' -H 'Content-Type: application/json' -d '{"email":"owner@demo.dz","password":"demo1234"}' http://127.0.0.1:10000/api/login
       - if: failure()
         run: docker compose logs

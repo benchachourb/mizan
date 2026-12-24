@@ -1,8 +1,8 @@
 """Public demo mode (DEMO=1).
 
-The Docker image contains a ready demo shop, made at build time by: python -m app.demo
-Every start copies it to a temporary file and moves its dates up to today, so visitors always
-find recent sales, and whatever they change disappears at the next restart.
+It runs inside the visitor's browser, see frontend/src/browser/. Every start copies the database to a
+temporary file and moves the dates of the sample shop (the first one) up to today, so visitors always
+find recent sales. Shops that visitors opened themselves keep their real dates.
 """
 import shutil
 import sqlite3
@@ -35,14 +35,15 @@ def prepare(source: Path = BUNDLED) -> str:
     copy = Path(tempfile.mkdtemp(prefix="mizan-")) / "demo.db"
     shutil.copyfile(source, copy)
     with closing(sqlite3.connect(copy)) as con, con:
-        last = datetime.fromisoformat(con.execute("SELECT MAX(created) FROM sales").fetchone()[0] + "+00:00")
+        (newest,) = con.execute("SELECT MAX(created) FROM sales WHERE shop_id = 1").fetchone()
+        last = datetime.fromisoformat(newest + "+00:00")
         days = (now().astimezone(TIMEZONE).date() - last.astimezone(TIMEZONE).date()).days
         if last + timedelta(days=days) > now():  # started earlier in the day than the last sale
             days -= 1
         for table in DATED:
-            con.execute(f"UPDATE {table} SET created = date(substr(created, 1, 10), ?) || substr(created, 11)",
-                        (f"{days:+} days",))
-        con.execute("UPDATE sales SET day = date(day, ?)", (f"{days:+} days",))
+            con.execute(f"UPDATE {table} SET created = date(substr(created, 1, 10), ?) || substr(created, 11) "
+                        "WHERE shop_id = 1", (f"{days:+} days",))
+        con.execute("UPDATE sales SET day = date(day, ?) WHERE shop_id = 1", (f"{days:+} days",))
     return f"sqlite:///{copy}"
 
 

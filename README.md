@@ -6,7 +6,7 @@ A multi-shop management platform for small retailers: point of sale, stock, purc
 invoices with VAT, profit reports and a reorder forecast. Arabic (RTL), French and English.
 Made for shopkeepers who are not used to software: a phone number opens a shop, and a name and a price are enough to sell.
 
-**[Live demo](https://mizan-demo-ydcu.onrender.com)**: open your own trial shop in three fields, or look around a sample one. The first visit can take about a minute while the free server wakes up.
+**[Open Mizan](https://benchachourb.github.io/mizan/)**: open your own trial shop in three fields, or look around a sample one. There is no server behind it: the same Python backend runs inside your browser, your shop is saved there, and it keeps working without a connection.
 
 ![Dashboard](docs/dashboard.webp)
 ![Point of sale](docs/pos.webp)
@@ -31,20 +31,21 @@ uvicorn --factory app.main:create_app             # http://127.0.0.1:8000
 Demo accounts, password `demo1234`: `owner@demo.dz`, `manager@demo.dz`, `cashier@demo.dz`.
 API docs: `/api/docs`. With Docker: `DB_PASSWORD=choose-one docker compose up --build`.
 
-## Put the demo online
+## The demo in the browser
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/benchachourb/mizan)
+`npm run build:browser` (in `frontend/`) makes a folder of plain files that GitHub Pages serves. It holds the interface, the unchanged
+FastAPI backend, and [Pyodide](https://pyodide.org), which runs Python in the page. Requests to `/api/` go to a worker instead of a
+server, and the SQLite database is saved in the browser after every change. The code is in `frontend/src/browser/`.
 
-`render.yaml` starts a free public demo. Visitors enter a sample shop, whose team and settings are locked, or open
-their own trial shop. Everything returns to the original after every restart, and the app says so. For a real shop, use PostgreSQL through `DATABASE_URL`
-and leave `DEMO` unset.
+The first visit downloads about 12 MB and is ready a few seconds later. Later visits use the saved copy.
+
+For a real shop, run the server with PostgreSQL through `DATABASE_URL`, so that every device shares one database:
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL or SQLite address | `sqlite:///mizan.db` |
 | `COOKIE_SECURE` | `1` behind HTTPS | `0` |
-| `ALLOW_SIGNUP` | `0` stops new shops from registering (ignored in the demo) | `1` |
-| `DEMO` | `1` for the public demo | `0` |
+| `ALLOW_SIGNUP` | `0` stops new shops from registering | `1` |
 | `APP_TIMEZONE` | time zone for daily reports | `Africa/Algiers` |
 
 ## On a phone
@@ -92,7 +93,8 @@ TEST_DATABASE_URL=postgresql+psycopg://… python -m pytest   # an EMPTY databas
 bash e2e/run.sh                                   # real browser, from opening a shop to a refund
 ```
 
-GitHub Actions also runs the browser test and starts the Docker setup on every push.
+`node e2e/browser.cjs` tests the browser demo: opening a shop, selling, reloading, and selling again without a connection.
+GitHub Actions runs all of these and starts the Docker setup on every push.
 
 ## Project layout
 
@@ -102,12 +104,14 @@ backend/app/routers/      API endpoints
 backend/app/models.py     database tables
 backend/tests/            API and rule tests
 frontend/src/pages/       one file per screen (Pay.tsx: cash, credit and change)
+frontend/src/browser/      the demo without a server
 frontend/src/i18n.ts      Arabic, French and English texts
 e2e/                      browser test
 ```
 
 ## Known limits
 
+- The browser demo keeps one copy per browser. Use it in one tab at a time, and clearing the browser's data erases it.
 - Tables are created at startup; add Alembic migrations before changing the schema of a live shop.
 - The login and sign-up limiters live in memory, so they count per server process. Phone numbers are not verified.
 - No password reset, and the sign-up form says so. Refunds cover the whole invoice only.

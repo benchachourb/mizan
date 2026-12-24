@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Icon, type IconName } from '../icons';
-import { Field, formText, useAction, useLoad } from '../ui';
+import { Field, formText, Loading, useAction, useLoad } from '../ui';
 import type { Me } from '../types';
 
 const POINTS: [IconName, string][] = [['sell', 'point_sell'], ['book', 'point_credit'], ['box', 'point_stock']];
@@ -35,7 +35,7 @@ export default function Login({ enter }: { enter: (me: Me) => void }) {
         <button className="primary big" disabled={busy}>{t(create ? 'open_shop' : 'enter')}</button>
         {create && config?.demo && <p className="notice small">{t('trial_note')}</p>}
         {config?.signup && <button type="button" className="ghost" onClick={() => setCreate(!create)}>{t(create ? 'have_account' : 'no_account')}</button>}
-        {config?.demo && <div className="visit">
+        {config?.demo && <div className="visit"><Loading quiet />
           <button type="button" className="big soft" disabled={busy} onClick={() => void visit('owner')}><Icon name="eye" /> {t('try_demo')}</button>
           <p className="small muted">{t('or_as')} <button type="button" className="link" disabled={busy} onClick={() => void visit('manager')}>{t('manager')}</button> <button type="button" className="link" disabled={busy} onClick={() => void visit('cashier')}>{t('cashier')}</button></p>
         </div>}

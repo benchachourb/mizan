@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { api, ApiError } from './api';
 import { useI18n } from './i18n';
 import { Icon } from './icons';
+import { useProgress } from './progress';
 import type { Me } from './types';
 
 export const Session = createContext<{ me: Me; setMe: (me: Me) => void }>(null!);
@@ -45,6 +46,14 @@ export function useAction() {
     try { await work(); if (done) toast(t(done)); } catch (error) { toast(t(codeOf(error)), true); } finally { setBusy(false); }
   };
   return { busy, run };
+}
+
+/** Says "loading", with a bar while the in-browser demo gets ready. */
+export function Loading({ quiet }: { quiet?: boolean }) {
+  const { t } = useI18n();
+  const progress = useProgress();
+  if (progress === null || progress === 1) return quiet ? null : <p role="status">{t('loading')}</p>;
+  return <label className="loading small muted">{t('preparing')}<progress value={progress} /></label>;
 }
 
 /** "12,50" -> 1250 centimes; null when it is not an amount. */

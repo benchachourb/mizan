@@ -15,7 +15,7 @@ import Purchases from './pages/Purchases';
 import Sales from './pages/Sales';
 import Settings from './pages/Settings';
 import { Icon, type IconName } from './icons';
-import { codeOf, Session, Toast } from './ui';
+import { codeOf, Loading, Session, Toast } from './ui';
 import type { Me, Role } from './types';
 
 const LEVEL: Record<Role, number> = { cashier: 0, manager: 1, owner: 2 };
@@ -63,8 +63,8 @@ function App() {
   </div>;
 
   let body;
-  if (me === undefined) body = <p className="center">{t(problem || 'loading')}</p>;
-  else if (!me) body = <div className="outside"><header className="row between"><div className="brand"><img src="/icon.svg" alt="" width="40" /><b>Mizan · ميزان</b></div>{tools}</header><Login enter={setMe} /></div>;
+  if (me === undefined) body = <div className="center">{problem ? <p>{t(problem)}</p> : <Loading />}</div>;
+  else if (!me) body = <div className="outside"><header className="row between"><div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" /><b>Mizan · ميزان</b></div>{tools}</header><Login enter={setMe} /></div>;
   else {
     const pages = PAGES.filter((p) => LEVEL[me.role] >= p.level);
     const page = pages.find((p) => p.id === hash) ?? pages[0]!;
@@ -73,7 +73,7 @@ function App() {
       <Session value={{ me, setMe }}>
         <div className={menu ? 'shell open' : 'shell'}>
           <aside className="side">
-            <div className="brand"><img src="/icon.svg" alt="" width="40" /><div><b>{me.shop.name}</b><small>Mizan · ميزان</small></div></div>
+            <div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" /><div><b>{me.shop.name}</b><small>Mizan · ميزان</small></div></div>
             <nav>{pages.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? 'page' : undefined}><Icon name={p.icon} />{t(p.id)}</a>)}</nav>
             {tools}
             <div className="row between"><div><b>{me.name}</b><br /><small>{t(me.role)}</small></div><button onClick={() => void signOut()}><Icon name="out" size={18} /> {t('sign_out')}</button></div>
@@ -88,4 +88,5 @@ function App() {
   return <I18n value={i18n}><Toast value={notify}>{body}{toast && <div popover="manual" ref={(el) => el?.showPopover()} key={toast.text} className={toast.bad ? 'toast bad' : 'toast'} role="status">{toast.text}</div>}</Toast></I18n>;
 }
 
+if (import.meta.env.MODE === 'browser') await import('./browser/server');
 createRoot(document.getElementById('root')!).render(<App />);
