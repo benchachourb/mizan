@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
+import { CameraButton, CameraScan } from '../camera';
 import { beep, useScanner } from '../scanner';
 import { Avatar, byCode, codeOf, Field, formText, Modal, MONEY, moneyText, Pager, parseMoney, State, Table, useAction, useDebounced, useLoad, useToast } from '../ui';
 import type { Move, Page, Product } from '../types';
@@ -13,7 +14,8 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
   const { busy, run } = useAction();
   const sku = useRef<HTMLInputElement>(null);
   const [reader, setReader] = useState<'' | 'wait' | 'ok'>(''); // the button only shows that the page is ready: reading works without it
-  useScanner((code) => { sku.current!.value = code; setReader('ok'); beep(true); });
+  const [camera, setCamera] = useState(false);
+  useScanner((code) => { setCamera(false); sku.current!.value = code; setReader('ok'); beep(true); });
   return (
     <Modal title={product ? product.name : t('new_product')} onClose={onClose}>
       <form className="form" onSubmit={(e) => {
@@ -24,6 +26,7 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
         }, product ? 'PUT' : 'POST')), 'saved');
       }}>
         <div className="barcode"><Field ref={sku} label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
+          <CameraButton label={t('by_camera')} onClick={() => setCamera(true)} />
           <button type="button" className="soft" aria-pressed={reader === 'wait'} onClick={(e) => { e.currentTarget.focus(); setReader('wait'); }}><Icon name="barcode" /> {t('scan_it')}</button>
           <p className={reader === 'ok' ? 'small good' : 'small muted'} role="status">{t(reader === 'ok' ? 'scan_done' : reader === 'wait' ? 'scan_wait' : 'scan_hint')}</p></div>
         <Field label={t('product_name')} name="name" defaultValue={product?.name ?? start?.name} maxLength={120} autoFocus autoComplete="off" />
@@ -39,6 +42,7 @@ export function ProductEditor({ product, start, categories, onClose, onSaved }: 
         </div></details>
         <button className="primary big" disabled={busy}>{t('save')}</button>
       </form>
+      {camera && <CameraScan onClose={() => setCamera(false)} />}
     </Modal>
   );
 }
@@ -87,8 +91,9 @@ export default function Products() {
   const [edit, setEdit] = useState<Product | 'new' | null>(null);
   const [history, setHistory] = useState<Product | null>(null);
   const toast = useToast();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(''), [camera, setCamera] = useState(false);
   useScanner(async (read) => { // on this page a code opens the product, or a new one with its barcode filled in
+    setCamera(false);
     if (history) { beep(false); return; }
     try { const found = await byCode(read); beep(!!found); setCode(read); setEdit(found ?? 'new'); } catch (e) { beep(false); toast(t(codeOf(e)), true); }
   });
@@ -97,7 +102,7 @@ export default function Products() {
     <>
       <div className="row between"><h1>{t('products')}</h1><button className="primary" onClick={() => setEdit('new')}><Icon name="plus" /> {t('new_product')}</button></div>
       <div className="row filters">
-        <input type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
+        <input type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} /><CameraButton onClick={() => setCamera(true)} />
         <div className="chips"><button aria-pressed={low} onClick={() => { setLow(!low); setPage(1); }}>{t('low_only')}</button>
           <button aria-pressed={all} onClick={() => { setAll(!all); setPage(1); }}>{t('show_inactive')}</button></div>
       </div>
@@ -112,6 +117,7 @@ export default function Products() {
           <button className={p.stock <= p.min_stock ? 'stock bad' : 'stock'} onClick={() => setHistory(p)}><small>{t('in_stock')}</small><b>{number(p.stock)}</b></button>
           <button className="ghost" aria-label={`${t('edit')} ${p.name}`} onClick={() => setEdit(p)}><Icon name="edit" /></button></li>)}
       </ul><Pager page={page} size={50} total={data.total} go={setPage} /></section>}
+      {camera && <CameraScan onClose={() => setCamera(false)} />}
       {edit && <ProductEditor product={edit === 'new' ? undefined : edit} start={{ sku: code }} categories={[...new Set(data?.items.map((p) => p.category).filter(Boolean))]} onClose={() => { setEdit(null); setCode(''); }} onSaved={() => { setEdit(null); setCode(''); void reload(); }} />}
       {history && <History product={history} onClose={() => setHistory(null)} changed={() => void reload()} />}
     </>

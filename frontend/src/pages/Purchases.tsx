@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
+import { CameraButton, CameraScan } from '../camera';
 import { beep, useScanner } from '../scanner';
 import { byCode, codeOf, Field, formText, Modal, MONEY, moneyText, parseMoney, State, Table, useAction, useDebounced, useLoad, useToast } from '../ui';
 import type { Page, Product, Purchase } from '../types';
@@ -13,11 +14,12 @@ function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
   const [lines, setLines] = useState<{ product: Product; qty: string; cost: string }[]>([]);
   const found = useLoad<Page<Product>>(`products?size=8&q=${encodeURIComponent(useDebounced(q))}`);
   const change = (i: number, part: { qty?: string; cost?: string }) => setLines(lines.map((l, n) => (n === i ? { ...l, ...part } : l)));
+  const [camera, setCamera] = useState(false), [read, setRead] = useState('');
   const toast = useToast();
   useScanner(async (code) => { // each reading is one more piece received
     try {
       const p = await byCode(code);
-      beep(!!p);
+      beep(!!p); setRead(p?.name ?? '');
       if (!p) { toast(`${t('not_found')}: ${code}`, true); return; }
       setLines((old) => (old.some((l) => l.product.id === p.id) ? old.map((l) => (l.product.id === p.id ? { ...l, qty: String((Number(l.qty) || 0) + 1) } : l))
         : [...old, { product: p, qty: '1', cost: moneyText(p.cost ?? 0) }]));
@@ -34,7 +36,7 @@ function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
         }, 'saved');
       }}>
         <Field label={t('supplier')} name="supplier" maxLength={80} />
-        <input type="search" value={q} placeholder={t('search')} aria-label={t('search')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
+        <div className="row searchbar plain"><input type="search" value={q} placeholder={t('search')} aria-label={t('search')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} /><CameraButton onClick={() => setCamera(true)} /></div>
         <div className="chips wrap">{found.data?.items.filter((p) => !lines.some((l) => l.product.id === p.id)).map((p) =>
           <button type="button" key={p.id} onClick={() => setLines([...lines, { product: p, qty: '1', cost: moneyText(p.cost ?? 0) }])}>+ {p.name}</button>)}</div>
         {lines.map((l, i) => <div key={l.product.id} className="row end line"><b>{l.product.name}</b>
@@ -44,6 +46,7 @@ function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
         <p className="row between total"><span>{t('total')}</span><strong>{money(total)}</strong></p>
         <button className="primary" disabled={busy || !lines.length}>{t('save')}</button>
       </form>
+      {camera && <CameraScan onClose={() => setCamera(false)}>{read && <p>{t('last_read')} <b>{read}</b> × {lines.find((l) => l.product.name === read)?.qty}</p>}</CameraScan>}
     </Modal>
   );
 }

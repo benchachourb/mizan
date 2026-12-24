@@ -169,7 +169,7 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await read('3017620422003'); // unknown goods: a new product with its barcode
   assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '3017620422003');
   await till.getByLabel('Product', { exact: true }).focus();
-  await till.getByRole('button', { name: 'Scan', exact: true }).click();
+  await till.getByRole('button', { name: 'Reader', exact: true }).click();
   await till.getByText('Pass the product').waitFor();
   await read('5449000000996');
   await till.getByText('Barcode read').waitFor();
@@ -186,6 +186,42 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await till.waitForFunction(() => document.querySelector('.line input')?.value === '2');
   await till.goto(`${URL}#settings`); await till.reload(); await till.locator('.reader').waitFor();
   await read('ABC-12345'); await till.locator('.reader .code', { hasText: 'ABC-12345' }).waitFor();
+
+  // The camera: a drawn EAN-13 stands in for the picture.
+  await till.evaluate(() => {
+    const L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+    const flip = (s) => s.replace(/./g, (c) => 1 - c), back = (s) => [...s].reverse().join('');
+    const SETS = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 }), g = canvas.getContext('2d');
+    const paint = () => {
+      const code = window.shown;
+      g.fillStyle = '#ddd'; g.fillRect(0, 0, 1280, 720);
+      if (!code) return;
+      const d = [...code].map(Number), left = d.slice(1, 7).map((n, i) => (SETS[d[0]][i] === 'L' ? L[n] : back(flip(L[n])))).join(''), right = d.slice(7).map((n) => flip(L[n])).join('');
+      g.fillStyle = '#222'; [...`101${left}01010${right}101`].forEach((b, i) => { if (b === '1') g.fillRect(355 + i * 6, 240, 6, 240); });
+    };
+    setInterval(paint, 50); paint();
+    navigator.mediaDevices.getUserMedia = async () => (window.stream = canvas.captureStream(20));
+  });
+  const show = (code) => till.evaluate((c) => { window.shown = c; }, code);
+  const camera = () => till.getByRole('button', { name: 'Scan with the camera' }).last().click();
+  const go2 = async (id) => { await till.evaluate((h) => { location.hash = h; }, id); };
+  await go2('products'); await till.locator('.list li').first().waitFor();
+  await till.getByRole('button', { name: 'New product' }).click();
+  await camera(); await show('5449000000996');
+  await till.getByText('Barcode read').waitFor(); // the camera closes by itself
+  assert.equal(await till.locator('dialog').count(), 1);
+  assert.equal(await till.getByLabel('Barcode (optional)').inputValue(), '5449000000996');
+  assert.equal(await till.evaluate(() => window.stream.getTracks()[0].readyState), 'ended');
+  await till.getByLabel('Product', { exact: true }).fill('Soda can'); await till.getByLabel('Selling price').fill('70'); await till.getByLabel('How many do you have?').fill('9');
+  await till.getByRole('button', { name: 'Save' }).click(); await till.locator('dialog').waitFor({ state: 'detached' });
+  await go2('pos'); await till.locator('.product').first().waitFor();
+  await camera(); await till.locator('.camera-note', { hasText: 'Soda can' }).waitFor();
+  await till.waitForTimeout(1500); await qty(1); // still in front of the camera: counted once
+  await show(''); await till.waitForTimeout(1700); await show('5449000000996'); await qty(2);
+  await till.getByRole('button', { name: 'Close' }).last().click();
+  await till.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')); });
+  await camera(); await till.getByText('The camera is blocked').waitFor();
 
   const phone = await open('manager@demo.dz', { width: 390, height: 800 });
   await phone.evaluate(() => localStorage.setItem('lang', 'ar'));

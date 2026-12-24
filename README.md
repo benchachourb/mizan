@@ -62,6 +62,7 @@ choose *Add to Home Screen*: it opens full screen with its own icon. It needs a 
 - Payment is one of two buttons: *Cash*, which works out the change, or *Credit*, which asks who.
 - Old debts can be copied from a paper notebook, and a WhatsApp reminder is written for you.
 - A USB or Bluetooth barcode reader works at once, wherever the cursor is: scan and the product is in the cart. An unknown code opens a new product with its barcode filled in. French (AZERTY) and Arabic keyboards are handled, and Settings has a place to test the reader. The code is in `frontend/src/scanner.ts`.
+- The phone's camera reads barcodes too, on the sale, product and delivery screens. Android's built-in reader is used where it exists, [ZXing](https://github.com/zxing-js/library) elsewhere. Pictures never leave the phone. The camera needs an `https` address.
 - Category and VAT are optional and stay folded away.
 
 ## What each role can do

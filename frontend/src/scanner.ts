@@ -32,6 +32,12 @@ export function beep(good: boolean) {
   } catch { /* no sound on this device */ }
 }
 
+/** Hands a code to the screen that was opened last, after the codes before it. */
+export function give(code: string) {
+  const read = readers.at(-1);
+  queue = queue.then(() => (read && readers.includes(read) ? read : readers.at(-1))?.current(code)).catch(() => beep(false));
+}
+
 function take(event?: KeyboardEvent): boolean {
   clearTimeout(timer);
   const typed = keys, code = decode(typed), pace = (last - started) / Math.max(1, typed.length - 1);
@@ -44,8 +50,7 @@ function take(event?: KeyboardEvent): boolean {
     Object.getOwnPropertyDescriptor(kind.prototype, 'value')!.set!.call(field, before);
     field.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  const read = readers.at(-1)!;
-  queue = queue.then(() => (readers.includes(read) ? read : readers.at(-1))?.current(code)).catch(() => beep(false));
+  give(code);
   return true;
 }
 

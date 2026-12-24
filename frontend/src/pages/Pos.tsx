@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
+import { CameraButton, CameraScan } from '../camera';
 import { beep, collect, useScanner } from '../scanner';
 import { Avatar, byCode, codeOf, MONEY, parseMoney, State, useDebounced, useLoad, useSession, useToast } from '../ui';
 import type { Customer, Page, Product, Sale } from '../types';
@@ -34,6 +35,7 @@ export default function Pos() {
   const [uncertain, setUncertain] = useState(false); // sent, but no answer: only a retry is safe
   const [done, setDone] = useState<{ sale: Sale; change: number } | null>(null);
   const [read, setRead] = useState<{ name: string; at: number } | null>(null); // the last barcode read
+  const [camera, setCamera] = useState(false);
   const [invoice, setInvoice] = useState<Sale | null>(null);
   const requestId = useRef(newId());
   const search = useRef<HTMLInputElement>(null);
@@ -82,9 +84,9 @@ export default function Pos() {
       const product = await byCode(code);
       if (product?.active) {
         const enough = (cart.find((l) => l.product.id === product.id)?.qty ?? 0) < product.stock;
-        beep(enough); addOne(product); setRead({ name: product.name, at: Date.now() });
+        beep(enough); addOne(product); if (!enough) setCamera(false); setRead({ name: product.name, at: Date.now() });
       } else {
-        beep(false);
+        beep(false); setCamera(false);
         if (product) toast(`${product.name}: ${t('inactive')}`, true); else if (boss) create(code); else toast(`${t('not_found')}: ${code}`, true);
       }
     } catch (e) { beep(false); toast(t(codeOf(e)), true); }
@@ -119,6 +121,7 @@ export default function Pos() {
         <div className="row searchbar"><Icon name="search" />
           <input ref={search} className="search" type="search" autoFocus={mouse} enterKeyHint="search" value={q} placeholder={t('search_products')} aria-label={t('search_products')}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void scan(); }} />
+          <CameraButton onClick={() => { setRead(null); setCamera(true); }} />
           {boss && <button className="soft" aria-label={t('new_product')} onClick={() => setAdding({})}><Icon name="plus" /> <span>{t('new_product')}</span></button>}
         </div>
         <p className="scan-line small muted" role="status" key={read?.at}><Icon name="barcode" size={20} />{read ? <span>{t('last_read')} <b>{read.name}</b></span> : t('scan_ready')}</p>
@@ -165,6 +168,7 @@ export default function Pos() {
       {paying && <Pay total={total} first={paying} customers={customers.data ?? []} busy={busy} uncertain={uncertain} submit={submit} onClose={() => { if (!locked) setPaying(null); }} />}
       {done && !invoice && <Done sale={done.sale} change={done.change} onClose={finish} onInvoice={() => setInvoice(done.sale)} />}
       {invoice && <Invoice sale={invoice} onClose={finish} />}
+      {camera && <CameraScan onClose={() => setCamera(false)}>{read && <p key={read.at} className="changed"><b>{read.name}</b> · {t('total')} <b>{money(Math.max(0, total))}</b></p>}</CameraScan>}
       {adding && <ProductEditor start={adding} categories={categories} onClose={() => setAdding(null)} onSaved={added} />}
       {counting && <StockCount product={counting} onClose={() => setCounting(null)} onSaved={added} />}
     </div>
