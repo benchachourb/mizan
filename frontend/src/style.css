@@ -100,7 +100,9 @@ fieldset{border:0;padding:0;display:grid;gap:14px;min-width:0}
 
 dialog{margin:auto;border:0;border-radius:var(--r);padding:22px;width:min(94vw,500px);max-height:92dvh;overflow:auto;background:var(--surface);color:var(--text)}dialog.wide{width:min(94vw,720px)}
 dialog>header{flex-wrap:nowrap;margin-bottom:6px}dialog::backdrop{background:var(--veil)}dialog footer{margin-top:16px}.invoice{display:grid;gap:8px;margin-top:12px}.line b{flex:1 1 150px}
-.toast,dialog[open]{animation:rise .2s ease-out}.content{animation:rise .25s ease-out}.count{animation:pop .2s ease-out}@keyframes rise{from{opacity:0;translate:0 12px}}@keyframes pop{from{scale:1.3}}
+.toast.bad{animation:shake .32s cubic-bezier(.22,1,.36,1)}@keyframes shake{25%{transform:translateX(6px)}50%{transform:translateX(-6px)}75%{transform:translateX(4px)}}
+html.ink::view-transition-old(root){animation:none}html.ink::view-transition-new(root){animation:ink .5s cubic-bezier(.22,1,.36,1);mix-blend-mode:normal}@keyframes ink{from{clip-path:circle(0 at var(--x) var(--y))}to{clip-path:circle(150vmax at var(--x) var(--y))}}
+.toast:not(.bad),dialog[open]{animation:rise .2s ease-out}.content{animation:rise .25s ease-out}.count{animation:pop .2s ease-out}@keyframes rise{from{opacity:0;translate:0 12px}}.changed{animation:change .25s cubic-bezier(.22,1,.36,1)}@keyframes change{from{opacity:.2;transform:translateY(8px)}}@keyframes pop{from{scale:1.3}}
 .toast{position:fixed;inset:auto 0 28px;margin:0 auto;width:fit-content;max-width:90vw;border:0;background:var(--toast);color:var(--on-toast);padding:14px 24px;border-radius:var(--r);font-weight:600}.toast.bad{background:var(--toast-bad)}
 
 .outside{min-height:100vh;padding:18px clamp(16px,4vw,48px) 40px;display:grid;grid-template-rows:auto 1fr;background:var(--page)}.outside .tools select{width:auto}

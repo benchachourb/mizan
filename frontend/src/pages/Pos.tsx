@@ -136,7 +136,7 @@ export default function Pos() {
         {cart.length > 0 && <>
           {discountText === null ? <button className="link" onClick={() => setDiscount('')}>{t('add_discount')}</button>
             : <label className="field"><span>{t('discount')}</span><input {...MONEY} autoFocus disabled={locked} value={discountText} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></label>}
-          <p className="row between total"><span>{t('total')}</span><strong>{money(Math.max(0, total))}</strong></p>
+          <p className="row between total"><span>{t('total')}</span><strong key={total} className="changed">{money(Math.max(0, total))}</strong></p>
           <div className="pay"><button className="primary big" disabled={!valid || locked} onClick={() => setPaying('cash')}><Icon name="cash" /> {t('cash')}</button>
             <button className="credit big" disabled={!valid || locked} onClick={() => setPaying('credit')}><Icon name="book" /> {t('credit')}</button></div>
         </>}

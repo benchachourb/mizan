@@ -3,6 +3,7 @@ import '@fontsource/ibm-plex-sans-arabic/600.css';
 import '@fontsource/ibm-plex-sans-arabic/700.css';
 import './style.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import { I18n, LANGS, translator, type Lang } from './i18n';
@@ -46,6 +47,15 @@ function App() {
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+  /** The new colours spread over the page like ink, from the button. */
+  const changeTheme = (button: HTMLElement) => {
+    const next = theme === 'dark' ? 'light' : 'dark', root = document.documentElement;
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { setTheme(next); return; }
+    const box = button.getBoundingClientRect();
+    root.style.setProperty('--x', `${box.x + box.width / 2}px`); root.style.setProperty('--y', `${box.y + box.height / 2}px`);
+    root.classList.add('ink');
+    void document.startViewTransition(() => { root.dataset.theme = next; flushSync(() => setTheme(next)); }).finished.finally(() => root.classList.remove('ink'));
+  };
   useEffect(() => {
     api<Me>('me').then(setMe, (e) => (codeOf(e) === 'not_signed_in' ? setMe(null) : setProblem(codeOf(e))));
     const moved = () => { setHash(location.hash.slice(1)); setMenu(false); };
@@ -59,7 +69,7 @@ function App() {
 
   const tools = <div className="row tools">
     <select aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-    <button aria-label={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+    <button aria-label={t('theme')} onClick={(e) => changeTheme(e.currentTarget)}><Icon key={theme} name={theme === 'dark' ? 'sun' : 'moon'} /></button>
   </div>;
 
   let body;
