@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import { Icon } from '../icons';
 import { Field, formText, Modal, MONEY, moneyText, parseMoney, State, Table, useAction, useDebounced, useLoad } from '../ui';
 import type { Page, Product, Purchase } from '../types';
 
@@ -23,12 +24,12 @@ function Editor({ onDone }: { onDone: (saved: boolean) => void }) {
       }}>
         <Field label={t('supplier')} name="supplier" maxLength={80} />
         <input type="search" value={q} placeholder={t('search')} aria-label={t('search')} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }} />
-        <div className="row chips">{found.data?.items.filter((p) => !lines.some((l) => l.product.id === p.id)).map((p) =>
+        <div className="chips wrap">{found.data?.items.filter((p) => !lines.some((l) => l.product.id === p.id)).map((p) =>
           <button type="button" key={p.id} onClick={() => setLines([...lines, { product: p, qty: '1', cost: moneyText(p.cost ?? 0) }])}>+ {p.name}</button>)}</div>
         {lines.map((l, i) => <div key={l.product.id} className="row end line"><b>{l.product.name}</b>
           <Field label={t('qty')} type="number" min={1} max={100000} value={l.qty} onChange={(e) => change(i, { qty: e.target.value })} />
           <Field label={t('unit_cost')} {...MONEY} value={l.cost} onChange={(e) => change(i, { cost: e.target.value })} />
-          <button type="button" className="ghost" aria-label={`${t('remove')} ${l.product.name}`} onClick={() => setLines(lines.filter((_, n) => n !== i))}>✕</button></div>)}
+          <button type="button" className="ghost" aria-label={`${t('remove')} ${l.product.name}`} onClick={() => setLines(lines.filter((_, n) => n !== i))}><Icon name="close" /></button></div>)}
         <p className="row between total"><span>{t('total')}</span><strong>{money(total)}</strong></p>
         <button className="primary" disabled={busy || !lines.length}>{t('save')}</button>
       </form>
@@ -42,7 +43,7 @@ export default function Purchases() {
   const { data, error, reload } = useLoad<Purchase[]>('purchases');
   return (
     <>
-      <div className="row between"><h1>{t('purchases')}</h1><button className="primary" onClick={() => setAdding(true)}>+ {t('new_purchase')}</button></div>
+      <div className="row between"><h1>{t('purchases')}</h1><button className="primary" onClick={() => setAdding(true)}><Icon name="plus" /> {t('new_purchase')}</button></div>
       <State data={data} error={error} />
       {data && <section className="card"><Table head={[t('date'), t('supplier'), t('items'), t('total')]} empty={!data.length}>
         {data.map((p) => <tr key={p.id}><td>{time(p.created)}</td><td>{p.supplier}</td>

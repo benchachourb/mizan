@@ -65,3 +65,29 @@ def test_demo_data_adds_up(app):
             assert p.stock == sum(m.qty for m in db.query(StockMove).filter_by(product_id=p.id))
         for c in db.query(Customer):
             assert c.balance == sum(e.amount for e in db.query(LedgerEntry).filter_by(customer_id=c.id))
+
+
+def test_a_name_and_a_price_are_enough(owner):
+    first = owner.post("/api/products", json={"name": "خبز", "price": 1500, "stock": 12}).json()
+    assert (first["sku"], first["stock"], first["tax_rate"]) == ("1", 12, 0)
+    owner.post("/api/products", json={"name": "Milk", "price": 12000, "sku": "3"})
+    assert owner.post("/api/products", json={"name": "Eggs", "price": 2000}).json()["sku"] == "4"  # 3 is taken
+    assert [m["qty"] for m in owner.get(f"/api/products/{first['id']}/moves").json()] == [12]
+    edited = owner.put(f"/api/products/{first['id']}", json={"name": "خبز", "price": 2000}).json()
+    assert (edited["sku"], edited["price"], edited["stock"]) == ("1", 2000, 12)
+
+
+def test_examples_only_in_an_empty_shop(owner):
+    added = owner.post("/api/examples").json()["added"]
+    items = owner.get("/api/products").json()["items"]
+    assert added == len(items) and all(p["stock"] == 20 for p in items)
+    assert owner.post("/api/examples").status_code == 409
+
+
+def test_popular_products_come_first(owner):
+    product(owner, name="A")
+    best = product(owner, name="Z")
+    sell(owner, best, 3)
+    assert [p["name"] for p in owner.get("/api/products?popular=1").json()["items"]] == ["Z", "A"]
+    report = owner.get("/api/reports").json()
+    assert (report["today"]["count"], report["products"], report["sales"]) == (1, 2, 1)

@@ -7,14 +7,15 @@ import type { Page, Sale, SaleRow } from '../types';
 export function Invoice({ sale, onClose, onRefund }: { sale: Sale; onClose: () => void; onRefund?: () => void }) {
   const { t, money, number, time } = useI18n();
   const { me } = useSession();
+  const vat = sale.lines.some((l) => l.tax_rate);
   return (
     <Modal title={`${t('invoice')} #${sale.number}`} onClose={onClose}>
       <article className="invoice">
         <div className="row between"><div><h3>{me.shop.name}</h3><small>{me.shop.address}<br /><bdi>{me.shop.phone}</bdi>{me.shop.tax_id && <><br />{t('tax_id')}: {me.shop.tax_id}</>}</small></div>
           <div><b>{t('invoice')} #{sale.number}</b><br /><small>{time(sale.created)}<br />{sale.customer ?? t('walk_in')}</small></div></div>
         {sale.refunded && <p className="tag bad">{t('refunded')}</p>}
-        <Table head={[t('name'), t('qty'), t('price'), t('vat'), t('total')]}>
-          {sale.lines.map((l, i) => <tr key={i}><td>{l.name}</td><td>{number(l.qty)}</td><td>{money(l.price)}</td><td>{l.tax_rate}%</td><td>{money(l.price * l.qty)}</td></tr>)}
+        <Table head={[t('name'), t('qty'), t('unit_price'), ...(vat ? [t('vat')] : []), t('total')]}>
+          {sale.lines.map((l, i) => <tr key={i}><td>{l.name}</td><td>{number(l.qty)}</td><td>{money(l.price)}</td>{vat && <td>{l.tax_rate}%</td>}<td>{money(l.price * l.qty)}</td></tr>)}
         </Table>
         {([['subtotal', sale.subtotal], ['discount', sale.discount], ['tax', sale.tax], ['paid', sale.paid], ['left', sale.total - sale.paid]] as const)
           .filter(([key, v]) => v || key === 'subtotal' || key === 'paid').map(([key, v]) => <p key={key} className="row between"><span>{t(key)}</span><span>{money(v)}</span></p>)}
@@ -51,7 +52,7 @@ export default function Sales() {
         {data.items.map((s) => <tr key={s.id}>
           <td><button className="link" onClick={() => void run(async () => setOpen(await api<Sale>(`sales/${s.id}`)))}>#{s.number}</button></td>
           <td>{time(s.created)}</td><td>{s.user}</td><td>{s.customer ?? '—'}</td><td><b>{money(s.total)}</b></td>
-          <td>{s.refunded ? <span className="tag bad">{t('refunded')}</span> : <span className="tag">{t(s.paid < s.total ? 'credit' : 'settled')}</span>}</td></tr>)}
+          <td>{s.refunded ? <span className="tag bad">{t('refunded')}</span> : <span className={s.paid < s.total ? 'tag owed' : 'tag'}>{t(s.paid < s.total ? 'credit' : 'paid_full')}</span>}</td></tr>)}
       </Table><Pager page={page} size={30} total={data.total} go={setPage} /></section>}
       {open && <Invoice sale={open} onClose={() => setOpen(null)} onRefund={boss ? refund : undefined} />}
     </>

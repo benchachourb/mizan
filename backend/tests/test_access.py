@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from .conftest import member, new_shop, product, sell
+from .conftest import HEADERS, member, new_shop, product, sell
 
 
 def test_shops_never_see_each_other(app, owner):
@@ -55,3 +55,24 @@ def test_sessions(app, owner):
 def test_login_limit(app, owner):
     data = {"email": "owner@test.dz", "password": "wrong"}
     assert [owner.post("/api/login", json=data).status_code for _ in range(11)] == [401] * 10 + [429]
+
+
+def test_phone_sign_up(app):
+    client = TestClient(app, headers=HEADERS)
+    data = {"shop_name": "بقالة الحي", "email": "0555 12-34.56", "password": "password1"}
+    me = client.post("/api/register", json=data).json()
+    assert (me["email"], me["name"], me["shop"]["phone"]) == ("0555123456", "بقالة الحي", "0555123456")
+    assert client.post("/api/register", json={**data, "email": "+213 555 12 34 56"}).status_code == 409
+    for spelling in ("0555123456", "+213555123456", "00213 555 12 34 56", "٠٥٥٥١٢٣٤٥٦"):
+        login = client.post("/api/login", json={"email": spelling, "password": "password1"})
+        assert login.status_code == 200, spelling
+    for wrong in ("12", "abc", "0555 abc", "a@b"):
+        assert client.post("/api/register", json={**data, "email": wrong}).status_code == 422
+
+
+def test_sign_up_limit(app):
+    app.state.signups.most = 1
+    data = {"shop_name": "x", "email": "a@test.dz", "password": "password1"}
+    client = TestClient(app, headers=HEADERS)
+    assert client.post("/api/register", json=data).status_code == 201
+    assert client.post("/api/register", json={**data, "email": "b@test.dz"}).status_code == 429

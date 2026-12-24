@@ -51,6 +51,21 @@ def test_demo_visitors_cannot_lock_others_out(old_demo, monkeypatch):
         assert (response.status_code, response.json()["detail"]) == (403, "demo_readonly")
 
 
+def test_demo_visitors_can_open_their_own_shop(old_demo, monkeypatch):
+    monkeypatch.setattr(config, "DEMO", True)
+    monkeypatch.setattr(demo.prepare, "__defaults__", (old_demo,))
+    app = create_app()
+    visitor = TestClient(app, headers=HEADERS)
+    shop = {"shop_name": "بقالة", "email": "0555 12 34 56", "password": "password1"}
+    me = visitor.post("/api/register", json=shop)
+    assert me.status_code == 201 and me.json()["trial"] is True
+    assert visitor.get("/api/products").json()["total"] == 0  # nothing leaks from the shared shop
+    assert visitor.put("/api/shop", json={"name": "New"}).status_code == 200
+    guest = TestClient(app, headers=HEADERS)
+    login = guest.post("/api/login", json={"email": "owner@demo.dz", "password": "demo1234"})
+    assert login.json()["trial"] is False
+
+
 def test_hosted_database_addresses():
     assert database_url("postgres://u:p@h/d") == database_url("postgresql://u:p@h/d") == "postgresql+psycopg://u:p@h/d"
     assert database_url("sqlite:///x.db") == "sqlite:///x.db"

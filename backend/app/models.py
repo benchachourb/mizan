@@ -94,7 +94,7 @@ class LedgerEntry(Base):
     shop_id: Mapped[int] = mapped_column(ForeignKey("shops.id"))
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"), index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    kind: Mapped[str] = mapped_column(String(10))  # sale, payment, refund
+    kind: Mapped[str] = mapped_column(String(10))  # sale, payment, refund, debt
     amount: Mapped[Money]
     note: Mapped[str] = mapped_column(String(200), default="")
     created: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

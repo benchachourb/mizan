@@ -55,7 +55,7 @@ jobs:
       - name: Demo mode, as on Render
         run: |
           docker build --quiet --tag demo .
-          docker run --detach --name demo --memory 512m --cpus 0.5 -e DEMO=1 -e ALLOW_SIGNUP=0 -e PORT=10000 -p 10000:10000 demo
+          docker run --detach --name demo --memory 512m --cpus 0.5 -e DEMO=1 -e PORT=10000 -p 10000:10000 demo
           curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://127.0.0.1:10000/api/config
           curl --fail --silent -H 'X-Mizan: 1' -H 'Content-Type: application/json' -d '{"email":"owner@demo.dz","password":"demo1234"}' http://127.0.0.1:10000/api/login
       - if: failure()

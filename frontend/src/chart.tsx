@@ -62,7 +62,7 @@ export function DailyChart({ days }: { days: Day[] }) {
             {at !== null && <line x1={x(at)} x2={x(at)} y1={TOP} y2={H - BOTTOM} className="cross" />}
             {SERIES.map(([key, color]) => (
               <g key={key}>
-                <polyline points={days.map((d, i) => `${x(i)},${y(d[key])}`).join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+                <polyline points={days.map((d, i) => `${x(i)},${y(d[key])}`).join(' ')} fill="none" stroke={color} strokeWidth="2.5" strokeDasharray={key === 'profit' ? '6 4' : undefined} strokeLinejoin="round" />
                 {point && at !== null && <circle cx={x(at)} cy={y(point[key])} r="4.5" fill={color} className="dot" />}
               </g>
             ))}

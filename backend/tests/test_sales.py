@@ -78,3 +78,11 @@ def test_old_invoice_keeps_its_price(owner):
 ])
 def test_included_tax(lines, total, expected):
     assert included_tax(lines, sum(a for a, _ in lines), total) == expected
+
+
+def test_debt_from_a_paper_notebook(owner):
+    customer = owner.post("/api/customers", json={"name": "Amine"}).json()["id"]
+    assert owner.post(f"/api/customers/{customer}/debt", json={"amount": 5000}).json()["balance"] == 5000
+    assert owner.post(f"/api/customers/{customer}/pay", json={"amount": 2000}).json()["balance"] == 3000
+    kinds = [(e["kind"], e["amount"]) for e in owner.get(f"/api/customers/{customer}/ledger").json()]
+    assert kinds == [("payment", -2000), ("debt", 5000)]

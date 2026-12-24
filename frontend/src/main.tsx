@@ -2,7 +2,7 @@ import '@fontsource/ibm-plex-sans-arabic/400.css';
 import '@fontsource/ibm-plex-sans-arabic/600.css';
 import '@fontsource/ibm-plex-sans-arabic/700.css';
 import './style.css';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { createRoot } from 'react-dom/client';
 import { api } from './api';
 import { I18n, LANGS, translator, type Lang } from './i18n';
@@ -14,15 +14,16 @@ import Products from './pages/Products';
 import Purchases from './pages/Purchases';
 import Sales from './pages/Sales';
 import Settings from './pages/Settings';
+import { Icon, type IconName } from './icons';
 import { codeOf, Session, Toast } from './ui';
 import type { Me, Role } from './types';
 
 const LEVEL: Record<Role, number> = { cashier: 0, manager: 1, owner: 2 };
-const PAGES = [
-  { id: 'dashboard', icon: '◧', level: 1, view: Dashboard }, { id: 'pos', icon: '⊞', level: 0, view: Pos },
-  { id: 'sales', icon: '≡', level: 0, view: Sales }, { id: 'products', icon: '▦', level: 1, view: Products },
-  { id: 'purchases', icon: '↧', level: 1, view: Purchases }, { id: 'customers', icon: '◉', level: 0, view: Customers },
-  { id: 'settings', icon: '⚙', level: 2, view: Settings },
+const PAGES: { id: string; icon: IconName; level: number; tab?: boolean; view: () => JSX.Element }[] = [ // tab: in the phone's bottom bar
+  { id: 'dashboard', icon: 'home', level: 1, tab: true, view: Dashboard }, { id: 'pos', icon: 'sell', level: 0, tab: true, view: Pos },
+  { id: 'products', icon: 'box', level: 1, tab: true, view: Products }, { id: 'customers', icon: 'book', level: 0, tab: true, view: Customers },
+  { id: 'sales', icon: 'receipt', level: 0, view: Sales }, { id: 'purchases', icon: 'truck', level: 1, view: Purchases },
+  { id: 'settings', icon: 'store', level: 2, view: Settings },
 ];
 
 function useSaved<T extends string>(key: string, first: T): [T, (value: T) => void] {
@@ -58,12 +59,12 @@ function App() {
 
   const tools = <div className="row tools">
     <select aria-label={t('language')} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-    <button aria-label={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀' : '☾'}</button>
+    <button aria-label={t('theme')} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
   </div>;
 
   let body;
   if (me === undefined) body = <p className="center">{t(problem || 'loading')}</p>;
-  else if (!me) body = <div className="outside">{tools}<Login enter={setMe} /></div>;
+  else if (!me) body = <div className="outside"><header className="row between"><div className="brand"><img src="/icon.svg" alt="" width="40" /><b>Mizan · ميزان</b></div>{tools}</header><Login enter={setMe} /></div>;
   else {
     const pages = PAGES.filter((p) => LEVEL[me.role] >= p.level);
     const page = pages.find((p) => p.id === hash) ?? pages[0]!;
@@ -71,14 +72,15 @@ function App() {
     body = (
       <Session value={{ me, setMe }}>
         <div className={menu ? 'shell open' : 'shell'}>
-          <button className="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>☰ {t('menu')}</button>
           <aside className="side">
-            <div className="brand"><img src="/icon.svg" alt="" width="36" /><div><b>Mizan · ميزان</b><small>{me.shop.name}</small></div></div>
-            <nav>{pages.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? 'page' : undefined}><span aria-hidden="true">{p.icon}</span>{t(p.id)}</a>)}</nav>
+            <div className="brand"><img src="/icon.svg" alt="" width="40" /><div><b>{me.shop.name}</b><small>Mizan · ميزان</small></div></div>
+            <nav>{pages.map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page ? 'page' : undefined}><Icon name={p.icon} />{t(p.id)}</a>)}</nav>
             {tools}
-            <div className="row between"><div><b>{me.name}</b><br /><small>{t(me.role)}</small></div><button onClick={() => void signOut()}>{t('sign_out')}</button></div>
+            <div className="row between"><div><b>{me.name}</b><br /><small>{t(me.role)}</small></div><button onClick={() => void signOut()}><Icon name="out" size={18} /> {t('sign_out')}</button></div>
           </aside>
-          <main className="content"><page.view /></main>
+          <main className={`content page-${page.id}`}>{me.trial && <p className="notice small trial">{t('trial_banner')}</p>}<page.view key={page.id} /></main>
+          <nav className="tabs" aria-label={t('menu')}>{(pages.length > 5 ? pages.filter((p) => p.tab) : pages).map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page && !menu ? 'page' : undefined} onClick={() => setMenu(false)}><Icon name={p.icon} />{t(p.id)}</a>)}
+            <button aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" />{t('more')}</button></nav>
         </div>
       </Session>
     );

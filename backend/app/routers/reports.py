@@ -69,6 +69,9 @@ def reports(days: int = Query(30, ge=7, le=365), user: User = Depends(require("m
     restock.sort(key=lambda r: (math.inf if r["days_left"] is None else r["days_left"], r["stock"]))
 
     return {
+        "today": totals(db, shop, today, today),
+        "products": db.scalar(select(func.count()).select_from(Product).where(Product.shop_id == shop)),
+        "sales": db.scalar(select(func.count()).select_from(Sale).where(Sale.shop_id == shop)),
         "current": totals(db, shop, start, today),
         "previous": totals(db, shop, start - timedelta(days=days), start - timedelta(days=1)),
         "daily": daily,

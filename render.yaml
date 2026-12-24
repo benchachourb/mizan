@@ -8,5 +8,4 @@ services:
     healthCheckPath: /api/health
     envVars:
       - { key: DEMO, value: "1" }
-      - { key: ALLOW_SIGNUP, value: "0" }
       - { key: COOKIE_SECURE, value: "1" }

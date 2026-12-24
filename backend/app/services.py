@@ -50,6 +50,15 @@ def audit(db: Session, user: User, action: str, detail: str = "", when: datetime
                     created=when or now()))
 
 
+def free_sku(db: Session, shop_id: int) -> str:
+    """The next free short number, for goods without a barcode. Needs lock_shop first."""
+    used = set(db.scalars(select(Product.sku).where(Product.shop_id == shop_id)))
+    number = len(used) + 1
+    while str(number) in used:
+        number += 1
+    return str(number)
+
+
 def move_stock(db: Session, user: User, product: Product, qty: int, kind: str, note: str, when=None) -> None:
     if product.stock + qty < 0:
         fail("insufficient_stock")
@@ -171,6 +180,15 @@ def pay(db: Session, user: User, customer_id: int, amount: int, note: str, when=
     if amount > customer.balance:
         fail("payment_exceeds_debt")
     charge(db, user, customer, -amount, "payment", note, when)
+    return customer
+
+
+def lend(db: Session, user: User, customer_id: int, amount: int, note: str) -> Customer:
+    """A debt without an invoice, such as one copied from a paper notebook."""
+    lock_shop(db, user.shop_id)
+    customer = owned(db, Customer, user.shop_id, customer_id)
+    charge(db, user, customer, amount, "debt", note)
+    audit(db, user, "debt_added", f"{customer.name}: {amount / 100:.2f}")
     return customer
 
 

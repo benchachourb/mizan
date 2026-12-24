@@ -22,6 +22,7 @@ from ..security import (
 from ..services import audit, fail, iso, owned
 
 router = APIRouter(prefix="/api", tags=["account"])
+SHOWCASE = 1  # the demo shop everyone shares: the first one in its database
 
 
 def shop_out(s: Shop) -> dict:
@@ -33,11 +34,12 @@ def user_out(u: User) -> dict:
 
 
 def me_out(u: User) -> dict:
-    return {**user_out(u), "shop": shop_out(u.shop)}
+    # trial: a visitor's own shop on the public demo, which disappears when the server restarts
+    return {**user_out(u), "shop": shop_out(u.shop), "trial": config.DEMO and u.shop_id != SHOWCASE}
 
 
-def not_in_demo() -> None:
-    if config.DEMO:
+def not_in_demo(user: User = Depends(current_user)) -> None:
+    if config.DEMO and user.shop_id == SHOWCASE:
         fail("demo_readonly", 403)
 
 
@@ -55,11 +57,14 @@ def sign_in(db: Session, user: User, response: Response) -> dict:
 
 
 @router.post("/register", status_code=201)
-def register(data: RegisterIn, response: Response, db: Session = Depends(get_db)):
+def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
     if not config.ALLOW_SIGNUP:
         fail("signup_closed", 403)
-    user = User(shop=Shop(name=data.shop_name), name=data.name, email=data.email, role="owner",
-                password=hash_password(data.password))
+    request.app.state.signups.check("all")
+    request.app.state.signups.record("all")
+    phone = "" if "@" in data.email else data.email
+    user = User(shop=Shop(name=data.shop_name, phone=phone), name=data.name or data.shop_name,
+                email=data.email, role="owner", password=hash_password(data.password))
     db.add(user)
     try:
         db.flush()

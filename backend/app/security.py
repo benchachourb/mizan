@@ -34,16 +34,17 @@ NOBODY = hash_password(secrets.token_hex(16))  # checked for unknown emails, so 
 
 
 class LoginLimiter:
-    """At most 10 failures per email in 15 minutes. In memory: one process only."""
+    """At most `most` events per key in `seconds`. In memory: one process only."""
 
-    def __init__(self):
+    def __init__(self, most: int = 10, seconds: int = 900):
+        self.most, self.seconds = most, seconds
         self.failures: dict[str, list[float]] = defaultdict(list)
 
     def check(self, email: str) -> None:
-        recent = [t for t in self.failures.pop(email, []) if t > time.monotonic() - 900]
+        recent = [t for t in self.failures.pop(email, []) if t > time.monotonic() - self.seconds]
         if recent:
             self.failures[email] = recent
-        if len(recent) >= 10:
+        if len(recent) >= self.most:
             raise HTTPException(429, "too_many_attempts")
 
     def record(self, email: str) -> None:

@@ -4,13 +4,14 @@
 
 A multi-shop management platform for small retailers: point of sale, stock, purchases, customer credit,
 invoices with VAT, profit reports and a reorder forecast. Arabic (RTL), French and English.
+Made for shopkeepers who are not used to software: a phone number opens a shop, and a name and a price are enough to sell.
 
-**[Live demo](https://mizan-demo-ydcu.onrender.com)**: one click to enter. The first visit can take about a minute while the free server wakes up.
+**[Live demo](https://mizan-demo-ydcu.onrender.com)**: open your own trial shop in three fields, or look around a sample one. The first visit can take about a minute while the free server wakes up.
 
 ![Dashboard](docs/dashboard.webp)
 ![Point of sale](docs/pos.webp)
 
-<img src="docs/phone-dashboard.webp" width="260" alt="Dashboard on a phone"> <img src="docs/phone-pos.webp" width="260" alt="Point of sale on a phone">
+<img src="docs/phone-signup.webp" width="200" alt="Opening a shop"> <img src="docs/phone-pos.webp" width="200" alt="Selling on a phone"> <img src="docs/phone-pay.webp" width="200" alt="Cash, with the change to give back"> <img src="docs/phone-dashboard.webp" width="200" alt="Home on a phone">
 
 *Screenshots show a demo shop with generated data.*
 
@@ -34,15 +35,15 @@ API docs: `/api/docs`. With Docker: `DB_PASSWORD=choose-one docker compose up --
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/benchachourb/mizan)
 
-`render.yaml` starts a free public demo: one-click sign-in, no sign-up, and team and shop settings locked. Its data is
-generated and returns to the original after every restart. For a real shop, use PostgreSQL through `DATABASE_URL`
+`render.yaml` starts a free public demo. Visitors enter a sample shop, whose team and settings are locked, or open
+their own trial shop. Everything returns to the original after every restart, and the app says so. For a real shop, use PostgreSQL through `DATABASE_URL`
 and leave `DEMO` unset.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL or SQLite address | `sqlite:///mizan.db` |
 | `COOKIE_SECURE` | `1` behind HTTPS | `0` |
-| `ALLOW_SIGNUP` | `0` stops new shops from registering | `1` |
+| `ALLOW_SIGNUP` | `0` stops new shops from registering (ignored in the demo) | `1` |
 | `DEMO` | `1` for the public demo | `0` |
 | `APP_TIMEZONE` | time zone for daily reports | `Africa/Algiers` |
 
@@ -51,11 +52,21 @@ and leave `DEMO` unset.
 The interface adapts to small screens. Once the app is online over HTTPS, open it in the phone's browser and
 choose *Add to Home Screen*: it opens full screen with its own icon. It needs a connection to work.
 
+## Easy for a first-time user
+
+- Sign-up asks for the shop's name, a phone number or email, and a password. Every spelling of a phone number
+  (`0555 12 34 56`, `+213555123456`, Arabic digits) opens the same account.
+- A new shop shows its next step only: add a product, or load ten samples, then make a first sale.
+- A product missing from the list, or a stock count that is wrong, is fixed without leaving the sale.
+- Payment is one of two buttons: *Cash*, which works out the change, or *Credit*, which asks who.
+- Old debts can be copied from a paper notebook, and a WhatsApp reminder is written for you.
+- Barcode, category and VAT are optional and stay folded away.
+
 ## What each role can do
 
 | | Cashier | Manager | Owner |
 |---|---|---|---|
-| Sell, add customers, record debt payments | ✓ | ✓ | ✓ |
+| Sell, add customers, record debts and payments | ✓ | ✓ | ✓ |
 | Discount | up to 10% | ✓ | ✓ |
 | See sales | own only | ✓ | ✓ |
 | Costs, products, purchases, refunds, reports, CSV | | ✓ | ✓ |
@@ -78,7 +89,7 @@ choose *Add to Home Screen*: it opens full screen with its own icon. It needs a 
 ```bash
 cd backend && python -m pytest                    # SQLite
 TEST_DATABASE_URL=postgresql+psycopg://… python -m pytest   # an EMPTY database: it is wiped
-bash e2e/run.sh                                   # real browser, from sign-in to refund
+bash e2e/run.sh                                   # real browser, from opening a shop to a refund
 ```
 
 GitHub Actions also runs the browser test and starts the Docker setup on every push.
@@ -90,7 +101,7 @@ backend/app/services.py   business rules: checkout, refunds, purchases, credit
 backend/app/routers/      API endpoints
 backend/app/models.py     database tables
 backend/tests/            API and rule tests
-frontend/src/pages/       one file per screen
+frontend/src/pages/       one file per screen (Pay.tsx: cash, credit and change)
 frontend/src/i18n.ts      Arabic, French and English texts
 e2e/                      browser test
 ```
@@ -98,7 +109,7 @@ e2e/                      browser test
 ## Known limits
 
 - Tables are created at startup; add Alembic migrations before changing the schema of a live shop.
-- The login limiter lives in memory, so it counts per server process.
-- No password reset by email. Refunds cover the whole invoice only.
+- The login and sign-up limiters live in memory, so they count per server process. Phone numbers are not verified.
+- No password reset, and the sign-up form says so. Refunds cover the whole invoice only.
 - Before going online: HTTPS, `COOKIE_SECURE=1`, database backups, and no demo accounts.
 - Invoices have not been reviewed against Algerian tax law.

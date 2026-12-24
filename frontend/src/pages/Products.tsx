@@ -1,52 +1,69 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
-import { Field, formText, Modal, MONEY, moneyText, Pager, parseMoney, State, Table, useAction, useDebounced, useLoad } from '../ui';
+import { Icon } from '../icons';
+import { Avatar, Field, formText, Modal, MONEY, moneyText, Pager, parseMoney, State, Table, useAction, useDebounced, useLoad } from '../ui';
 import type { Move, Page, Product } from '../types';
 
-function Editor({ product, onDone }: { product?: Product; onDone: (saved: boolean) => void }) {
+export function ProductEditor({ product, start, categories, onClose, onSaved }: {
+  product?: Product; start?: { name?: string; sku?: string }; categories: string[]; onClose: () => void; onSaved: (saved: Product) => void;
+}) {
   const { t } = useI18n();
   const { busy, run } = useAction();
   return (
-    <Modal title={product ? product.name : t('add')} onClose={() => onDone(false)}>
+    <Modal title={product ? product.name : t('new_product')} onClose={onClose}>
       <form className="form" onSubmit={(e) => {
         const f = formText(e);
-        void run(async () => {
-          await api(product ? `products/${product.id}` : 'products', {
-            sku: f.sku, name: f.name, category: f.category, cost: parseMoney(f.cost!), price: parseMoney(f.price!),
-            tax_rate: Number(f.tax_rate), min_stock: Number(f.min_stock), active: !!f.active,
-          }, product ? 'PUT' : 'POST');
-          onDone(true);
-        }, 'saved');
+        void run(async () => onSaved(await api<Product>(product ? `products/${product.id}` : 'products', {
+          name: f.name, price: parseMoney(f.price!), cost: f.cost ? parseMoney(f.cost) : 0, sku: f.sku, category: f.category,
+          tax_rate: Number(f.tax_rate), min_stock: Number(f.min_stock), ...(product ? { active: !!f.active } : { stock: Number(f.stock) }),
+        }, product ? 'PUT' : 'POST')), 'saved');
       }}>
-        <Field label={t('name')} name="name" defaultValue={product?.name} maxLength={120} />
-        <Field label={t('sku')} name="sku" defaultValue={product?.sku} maxLength={40} dir="ltr" />
-        <Field label={t('category')} name="category" defaultValue={product?.category} maxLength={60} />
-        <Field label={t('cost')} name="cost" {...MONEY} defaultValue={product && moneyText(product.cost ?? 0)} />
-        <Field label={t('price')} name="price" {...MONEY} defaultValue={product && moneyText(product.price)} />
-        <label className="field"><span>{t('vat')}</span><select name="tax_rate" defaultValue={product?.tax_rate ?? 19}>{[19, 9, 0].map((n) => <option key={n} value={n}>{n}%</option>)}</select></label>
-        <Field label={t('min_stock')} name="min_stock" type="number" min={0} max={100000} defaultValue={product?.min_stock ?? 5} />
-        <label className="row"><input type="checkbox" name="active" defaultChecked={product?.active ?? true} /> {t('active')}</label>
-        <button className="primary" disabled={busy}>{t('save')}</button>
+        <Field label={t('product_name')} name="name" defaultValue={product?.name ?? start?.name} maxLength={120} autoFocus autoComplete="off" />
+        <div className="columns tight"><Field label={t('price')} name="price" {...MONEY} defaultValue={product && moneyText(product.price)} />
+          {!product && <Field label={t('how_many')} name="stock" type="number" inputMode="numeric" min={0} max={100000} />}
+          <Field label={t('cost')} name="cost" {...MONEY} required={false} defaultValue={product?.cost ? moneyText(product.cost) : ''} /></div>
+        <details open={!!start?.sku}><summary>{t('more_options')}</summary><div className="form">
+          <Field label={t('sku')} name="sku" defaultValue={product?.sku ?? start?.sku} maxLength={40} dir="ltr" required={false} autoComplete="off" />
+          <Field label={t('category')} name="category" defaultValue={product?.category} maxLength={60} required={false} list="categories" autoComplete="off" />
+          <datalist id="categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
+          <Field label={t('min_stock')} name="min_stock" type="number" inputMode="numeric" min={0} max={100000} defaultValue={product?.min_stock ?? 3} />
+          <label className="field"><span>{t('vat')}</span><select name="tax_rate" defaultValue={product?.tax_rate ?? 0}>{[0, 9, 19].map((n) => <option key={n} value={n}>{n ? `${n}%` : t('no_vat')}</option>)}</select></label>
+          {product && <label className="row"><input type="checkbox" name="active" defaultChecked={product.active} /> {t('active')}</label>}
+        </div></details>
+        <button className="primary big" disabled={busy}>{t('save')}</button>
       </form>
     </Modal>
   );
 }
 
+function CountForm({ product, onSaved }: { product: Product; onSaved: (saved: Product) => void }) {
+  const { t } = useI18n();
+  const { busy, run } = useAction();
+  return (
+    <form className="form" onSubmit={(e) => {
+      const delta = Number(formText(e).count) - product.stock;
+      void run(async () => onSaved(delta ? await api<Product>(`products/${product.id}/adjust`, { delta, note: t('counted') }) : product), 'saved');
+    }}>
+      <Field label={t('count_now')} name="count" type="number" inputMode="numeric" min={0} max={100000} autoFocus placeholder={String(product.stock)} />
+      <button className="primary big" disabled={busy}>{t('save')}</button>
+    </form>
+  );
+}
+
+export function StockCount({ product, onClose, onSaved }: { product: Product; onClose: () => void; onSaved: (saved: Product) => void }) {
+  const { t, number } = useI18n();
+  return <Modal title={product.name} onClose={onClose}><p className="notice">{t('app_says')} {number(product.stock)}. {t('count_help')}</p><CountForm product={product} onSaved={onSaved} /></Modal>;
+}
+
 function History({ product, onClose, changed }: { product: Product; onClose: () => void; changed: () => void }) {
   const { t, number, time } = useI18n();
-  const { busy, run } = useAction();
-  const { data, error, reload } = useLoad<Move[]>(`products/${product.id}/moves`);
+  const { data, error } = useLoad<Move[]>(`products/${product.id}/moves`);
   return (
-    <Modal title={`${t('history')}: ${product.name}`} onClose={onClose} wide>
-      <form className="row end" onSubmit={(e) => {
-        const f = formText(e), form = e.currentTarget;
-        void run(async () => { await api(`products/${product.id}/adjust`, { delta: Number(f.delta), note: f.note }); form.reset(); changed(); await reload(); }, 'saved');
-      }}>
-        <Field label={t('change')} name="delta" type="number" min={-100000} max={100000} />
-        <Field label={t('note')} name="note" maxLength={200} />
-        <button disabled={busy}>{t('adjust')}</button>
-      </form>
+    <Modal title={product.name} onClose={onClose} wide>
+      <p className="amount"><span className="muted">{t('in_stock')}</span><strong>{number(product.stock)}</strong></p>
+      <CountForm product={product} onSaved={() => { changed(); onClose(); }} />
+      <h3>{t('history')}</h3>
       <State data={data} error={error} />
       {data && <div className="scroll"><Table head={[t('date'), t('type'), t('qty'), t('stock'), t('note'), t('seller')]} empty={!data.length}>
         {data.map((m) => <tr key={m.id}><td>{time(m.created)}</td><td>{t(m.kind)}</td><td><bdi className={m.qty < 0 ? 'bad' : 'good'}>{m.qty > 0 && '+'}{number(m.qty)}</bdi></td><td>{number(m.balance)}</td><td>{m.note}</td><td>{m.user}</td></tr>)}
@@ -66,20 +83,24 @@ export default function Products() {
   const { data, error, reload } = useLoad<Page<Product>>(`products?q=${encodeURIComponent(useDebounced(q))}&low=${low}&all=${all}&page=${page}`);
   return (
     <>
-      <div className="row between"><h1>{t('products')}</h1><button className="primary" onClick={() => setEdit('new')}>+ {t('add')}</button></div>
+      <div className="row between"><h1>{t('products')}</h1><button className="primary" onClick={() => setEdit('new')}><Icon name="plus" /> {t('new_product')}</button></div>
       <div className="row filters">
         <input type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} />
-        <label><input type="checkbox" checked={low} onChange={(e) => { setLow(e.target.checked); setPage(1); }} /> {t('low_only')}</label>
-        <label><input type="checkbox" checked={all} onChange={(e) => { setAll(e.target.checked); setPage(1); }} /> {t('show_inactive')}</label>
+        <div className="chips"><button aria-pressed={low} onClick={() => { setLow(!low); setPage(1); }}>{t('low_only')}</button>
+          <button aria-pressed={all} onClick={() => { setAll(!all); setPage(1); }}>{t('show_inactive')}</button></div>
       </div>
       <State data={data} error={error} />
-      {data && <section className="card"><Table head={[t('name'), t('category'), t('cost'), t('price'), t('stock'), '']} empty={!data.items.length}>
-        {data.items.map((p) => <tr key={p.id} className={p.active ? '' : 'muted'}>
-          <td><b>{p.name}</b><br /><small className="muted"><bdi>{p.sku}</bdi></small></td><td>{p.category}</td><td>{money(p.cost ?? 0)}</td><td>{money(p.price)}</td>
-          <td><span className={p.stock <= p.min_stock ? 'tag bad' : 'tag'}>{p.stock <= p.min_stock && '⚠ '}{number(p.stock)}</span></td>
-          <td><button className="link" onClick={() => setEdit(p)}>{t('edit')}</button> <button className="link" onClick={() => setHistory(p)}>{t('history')}</button></td></tr>)}
-      </Table><Pager page={page} size={50} total={data.total} go={setPage} /></section>}
-      {edit && <Editor product={edit === 'new' ? undefined : edit} onDone={(saved) => { setEdit(null); if (saved) void reload(); }} />}
+      {data && !data.items.length && <div className="card empty"><Avatar text="+" /><h2>{t(q || low ? 'nothing' : 'no_products')}</h2>
+        {!q && !low && <button className="primary big" onClick={() => setEdit('new')}><Icon name="plus" /> {t('first_product')}</button>}</div>}
+      {!!data?.items.length && <section className="card"><ul className="list">
+        {data.items.map((p) => <li key={p.id} className={p.active ? '' : 'faded'}>
+          <Avatar text={p.name} seed={p.category} />
+          <div className="grow"><b>{p.name}</b><small className="muted">{[p.category, p.active ? '' : t('inactive')].filter(Boolean).join(' · ')}</small></div>
+          <strong>{money(p.price)}</strong>
+          <button className={p.stock <= p.min_stock ? 'stock bad' : 'stock'} onClick={() => setHistory(p)}><small>{t('in_stock')}</small><b>{number(p.stock)}</b></button>
+          <button className="ghost" aria-label={`${t('edit')} ${p.name}`} onClick={() => setEdit(p)}><Icon name="edit" /></button></li>)}
+      </ul><Pager page={page} size={50} total={data.total} go={setPage} /></section>}
+      {edit && <ProductEditor product={edit === 'new' ? undefined : edit} categories={[...new Set(data?.items.map((p) => p.category).filter(Boolean))]} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); void reload(); }} />}
       {history && <History product={history} onClose={() => setHistory(null)} changed={() => void reload()} />}
     </>
   );

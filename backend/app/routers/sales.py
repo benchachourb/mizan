@@ -11,7 +11,7 @@ from ..config import TIMEZONE
 from ..models import Customer, LedgerEntry, Sale, User
 from ..schemas import CustomerIn, PaymentIn, SaleIn
 from ..security import current_user, get_db, require
-from ..services import checkout, fail, iso, owned, pay, refund
+from ..services import checkout, fail, iso, lend, owned, pay, refund
 
 router = APIRouter(prefix="/api", tags=["sales"])
 
@@ -125,5 +125,13 @@ def ledger(customer_id: int, user: User = Depends(current_user), db: Session = D
 def pay_debt(customer_id: int, data: PaymentIn, user: User = Depends(current_user),
              db: Session = Depends(get_db)):
     customer = pay(db, user, customer_id, data.amount, data.note)
+    db.commit()
+    return customer_out(customer)
+
+
+@router.post("/customers/{customer_id}/debt")
+def add_debt(customer_id: int, data: PaymentIn, user: User = Depends(current_user),
+             db: Session = Depends(get_db)):
+    customer = lend(db, user, customer_id, data.amount, data.note)
     db.commit()
     return customer_out(customer)

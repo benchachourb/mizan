@@ -26,13 +26,13 @@ export default function Settings() {
         </form>
       </section>
       <section className="card"><h2>{t('team')}</h2><State {...team} />
-        {team.data && <Table head={[t('name'), t('email'), t('role'), t('status')]}>
+        {team.data && <Table head={[t('name'), t('login'), t('role'), t('status')]}>
           {team.data.map((m) => <tr key={m.id}><td><b>{m.name}</b></td><td><bdi>{m.email}</bdi></td>
             <td>{m.id === me.id ? t(m.role) : <select aria-label={`${t('role')} ${m.name}`} value={m.role} disabled={busy} onChange={(e) => change(m, { role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select>}</td>
             <td>{m.id === me.id ? t('active') : <label><input type="checkbox" checked={m.active} disabled={busy} onChange={(e) => change(m, { active: e.target.checked })} /> {t(m.active ? 'active' : 'inactive')}</label>}</td></tr>)}
         </Table>}
         <form className="form two" onSubmit={(e) => { const f = formText(e), form = e.currentTarget; void run(async () => { await api('team', f); form.reset(); await refresh(); }, 'saved'); }}>
-          <Field label={t('name')} name="name" maxLength={80} autoComplete="off" /><Field label={t('email')} name="email" type="email" dir="ltr" autoComplete="off" />
+          <Field label={t('name')} name="name" maxLength={80} autoComplete="off" /><Field label={t('login')} name="email" maxLength={200} dir="ltr" autoComplete="off" />
           <Field label={t('password')} name="password" type="password" minLength={8} dir="ltr" autoComplete="new-password" />
           <label className="field"><span>{t('role')}</span><select name="role">{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
           <button disabled={busy}>+ {t('add')}</button>

@@ -1,6 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type CSSProperties, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import { api, ApiError } from './api';
 import { useI18n } from './i18n';
+import { Icon } from './icons';
 import type { Me } from './types';
 
 export const Session = createContext<{ me: Me; setMe: (me: Me) => void }>(null!);
@@ -58,6 +59,12 @@ export function Field({ label, ...props }: { label: string } & InputHTMLAttribut
   return <label className="field"><span>{label}</span><input required {...props} /></label>;
 }
 
+/** A coloured square with the first letter: one colour per seed, for example per category. */
+export function Avatar({ text, seed = text }: { text: string; seed?: string }) {
+  const hue = [...seed].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) % 360, 7);
+  return <i className="avatar" style={{ '--h': hue } as CSSProperties} aria-hidden="true">{[...text][0]}</i>;
+}
+
 export const formText = (event: FormEvent<HTMLFormElement>) => {
   event.preventDefault();
   return Object.fromEntries([...new FormData(event.currentTarget)].map(([k, v]) => [k, String(v)])) as Record<string, string>;
@@ -69,7 +76,7 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} className={wide ? 'wide' : ''} aria-label={title} onCancel={(e) => { if (e.target === ref.current) { e.preventDefault(); onClose(); } }}>
-      <header className="row between"><h2>{title}</h2><button className="ghost" onClick={onClose} aria-label={t('close')}>✕</button></header>
+      <header className="row between"><h2>{title}</h2><button className="ghost" onClick={onClose} aria-label={t('close')}><Icon name="close" /></button></header>
       {children}
     </dialog>
   );

@@ -13,5 +13,6 @@ def database_url(url: str) -> str:
 DATABASE_URL = database_url(os.getenv("DATABASE_URL", "sqlite:///mizan.db"))
 TIMEZONE = ZoneInfo(os.getenv("APP_TIMEZONE", "Africa/Algiers"))
 COOKIE_SECURE = os.getenv("COOKIE_SECURE", "0") == "1"  # set to 1 behind HTTPS
-ALLOW_SIGNUP = os.getenv("ALLOW_SIGNUP", "1") == "1"
 DEMO = os.getenv("DEMO", "0") == "1"  # public showcase, see demo.py
+# Visitors of the demo can always open their own trial shop.
+ALLOW_SIGNUP = DEMO or os.getenv("ALLOW_SIGNUP", "1") == "1"

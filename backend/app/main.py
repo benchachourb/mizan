@@ -33,6 +33,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app = FastAPI(title="Mizan API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.sessions = make_sessions(database_url or config.DATABASE_URL)
     app.state.limiter = LoginLimiter()
+    app.state.signups = LoginLimiter(most=200, seconds=3600)  # for the whole server
 
     @app.middleware("http")
     async def protect(request: Request, call_next):

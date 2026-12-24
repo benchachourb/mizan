@@ -1,29 +1,44 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import { Icon, type IconName } from '../icons';
 import { Field, formText, useAction, useLoad } from '../ui';
 import type { Me } from '../types';
 
+const POINTS: [IconName, string][] = [['sell', 'point_sell'], ['book', 'point_credit'], ['box', 'point_stock']];
+
 export default function Login({ enter }: { enter: (me: Me) => void }) {
   const { t } = useI18n();
-  const [create, setCreate] = useState(false);
+  const [choice, setCreate] = useState<boolean | null>(() => (localStorage.getItem('known') ? false : null));
+  const [show, setShow] = useState(false);
   const { busy, run } = useAction();
   const { data: config } = useLoad<{ demo: boolean; signup: boolean }>('config');
+  const create = !!config?.signup && choice !== false;
   const visit = (role: string) => run(async () => enter(await api<Me>('login', { email: `${role}@demo.dz`, password: 'demo1234' })));
   return (
     <main className="login">
-      <section className="pitch"><img src="/icon.svg" alt="" width="56" /><h1>{t('tagline')}</h1><p>{t('pitch')}</p>
-        {config?.demo && <div className="card demo"><h2>{t('try_demo')}</h2>
-          <div className="row">{['owner', 'manager', 'cashier'].map((r) => <button key={r} className="primary" disabled={busy} onClick={() => void visit(r)}>{t(r)}</button>)}</div>
-          <p className="small">{t('demo_note')}</p></div>}
+      <section className="pitch"><h1>{t('tagline')}</h1><p>{t('pitch')}</p>
+        <ul className="points">{POINTS.map(([icon, key]) => <li key={key}><i><Icon name={icon} /></i>{t(key)}</li>)}</ul>
       </section>
-      <form className="card" onSubmit={(e) => { const f = formText(e); void run(async () => enter(await api<Me>(create ? 'register' : 'login', f))); }}>
-        <h2>{t(create ? 'sign_up' : 'sign_in')}</h2>
-        {create && <><Field label={t('shop_name')} name="shop_name" maxLength={80} /><Field label={t('your_name')} name="name" maxLength={80} autoComplete="name" /></>}
-        <Field label={t('email')} name="email" type="email" autoComplete="email" dir="ltr" />
-        <Field label={t('password')} name="password" type="password" dir="ltr" minLength={create ? 8 : 1} autoComplete={create ? 'new-password' : 'current-password'} />
-        <button className="primary" disabled={busy}>{t(create ? 'sign_up' : 'sign_in')}</button>
-        {config?.signup && <button type="button" className="ghost" onClick={() => setCreate(!create)}>{t(create ? 'sign_in' : 'sign_up')}</button>}
+      <form className="card" key={String(create)} onSubmit={(e) => { const f = formText(e); void run(async () => {
+        const me = await api<Me>(create ? 'register' : 'login', f);
+        try { localStorage.setItem('known', '1'); } catch { /* private mode */ }
+        location.hash = '';
+        enter(me);
+      }); }}>
+        <div><h2>{t(create ? 'sign_up' : 'sign_in')}</h2>{create && <p className="muted small">{t('sign_up_note')}</p>}</div>
+        {create && <Field label={t('shop_name')} name="shop_name" maxLength={80} placeholder={t('shop_example')} />}
+        <Field label={t('login')} name="email" maxLength={200} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="0555 12 34 56" />
+        <div className="secret"><Field label={t(create ? 'new_password' : 'password')} name="password" type={show ? 'text' : 'password'} dir="ltr" minLength={create ? 8 : 1} maxLength={200} autoComplete={create ? 'new-password' : 'current-password'} />
+          <button type="button" className="ghost" aria-label={t('show_password')} aria-pressed={show} onClick={() => setShow(!show)}><Icon name="eye" /></button></div>
+        {create && <p className="muted small">{t('password_note')}</p>}
+        <button className="primary big" disabled={busy}>{t(create ? 'open_shop' : 'enter')}</button>
+        {create && config?.demo && <p className="notice small">{t('trial_note')}</p>}
+        {config?.signup && <button type="button" className="ghost" onClick={() => setCreate(!create)}>{t(create ? 'have_account' : 'no_account')}</button>}
+        {config?.demo && <div className="visit">
+          <button type="button" className="big soft" disabled={busy} onClick={() => void visit('owner')}><Icon name="eye" /> {t('try_demo')}</button>
+          <p className="small muted">{t('or_as')} <button type="button" className="link" disabled={busy} onClick={() => void visit('manager')}>{t('manager')}</button> <button type="button" className="link" disabled={busy} onClick={() => void visit('cashier')}>{t('cashier')}</button></p>
+        </div>}
       </form>
     </main>
   );
