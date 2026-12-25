@@ -8,21 +8,6 @@ import type { AuditRow, Member, Role, Shop } from '../types';
 
 const ROLES: Role[] = ['cashier', 'manager', 'owner'];
 
-/** Where a code is sent when the password is forgotten. Changing it asks for the password. */
-function RecoveryEmail() {
-  const { t } = useI18n();
-  const { data, reload } = useLoad<{ email: string }>('recovery');
-  const { busy, run } = useAction();
-  return (
-    <section className="card"><h2>{t('recovery')}</h2><p className={data && !data.email ? 'notice' : 'muted'}>{t(data && !data.email ? 'recovery_none' : 'recovery_help')}</p>
-      {data && <form className="form two" key={data.email} onSubmit={(e) => { const f = formText(e); void run(async () => { await api('recovery', f, 'PUT'); await reload(); }, 'saved'); }}>
-        <Field label={t('recovery_email')} name="email" type="email" defaultValue={data.email} maxLength={200} dir="ltr" autoComplete="email" />
-        <Field label={t('password_now')} name="password" type="password" dir="ltr" maxLength={200} autoComplete="current-password" />
-        <button disabled={busy}>{t('save')}</button></form>}
-    </section>
-  );
-}
-
 /** Lets the shopkeeper check that the barcode reader is connected and reads correctly. */
 function ReaderTest() {
   const { t } = useI18n();
@@ -42,7 +27,6 @@ export default function Settings() {
   const { busy, run } = useAction();
   const team = useLoad<Member[]>('team');
   const audit = useLoad<AuditRow[]>('audit');
-  const { data: config } = useLoad<{ recovery?: boolean }>('config');
   const refresh = () => Promise.all([team.reload(), audit.reload()]);
   const toast = useToast();
   const [forgot, setForgot] = useState<Member | null>(null);
@@ -64,7 +48,6 @@ export default function Settings() {
           <button className="primary" disabled={busy}>{t('save')}</button>
         </form>
       </section>
-      {config?.recovery && !me.visit && <RecoveryEmail />}
       <ReaderTest />
       <section className="card"><h2>{t('team')}</h2><p className="muted">{t(me.trial ? 'team_alone' : 'team_help')}</p><State {...team} />
         <ul className="people">{team.data?.map((m) => <li key={m.id}>

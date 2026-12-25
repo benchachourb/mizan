@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
-from . import config, recovery
+from . import config
 from .models import Base
 from .routers import account, reports, sales, stock
 from .security import Limit
@@ -42,9 +42,6 @@ def create_app(database_url: str | None = None) -> FastAPI:
     app.state.limiter = Limit("login", most=10, seconds=900)
     app.state.signups = Limit("signup", most=200, seconds=3600)  # for the whole server
     app.state.visits = Limit("visit", most=150, seconds=86400)
-    app.state.mails = Limit("mail", most=200, seconds=86400)  # a personal Gmail may send 500 a day
-    app.state.forgotten = Limit("forgot", most=3, seconds=900)
-    app.state.resets = Limit("reset", most=10, seconds=900)
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
@@ -72,7 +69,7 @@ def create_app(database_url: str | None = None) -> FastAPI:
     def health():
         return {"ok": True}
 
-    for module in (account, recovery, stock, sales, reports):
+    for module in (account, stock, sales, reports):
         app.include_router(module.router)
     if FRONTEND.exists():
         app.mount("/", StaticFiles(directory=FRONTEND, html=True))

@@ -26,7 +26,6 @@ from .models import (
     User,
     now,
 )
-from .recovery import Recovery
 from .security import hash_password
 
 DAYS, LIFE = 14, timedelta(days=1)
@@ -61,8 +60,7 @@ def sample_rows() -> dict[type, list[dict]]:
 
 def remove(db: Session, shop_id: int) -> None:
     people = select(User.id).where(User.shop_id == shop_id)
-    for table in (LoginSession, Recovery):
-        db.execute(delete(table).where(table.user_id.in_(people)))
+    db.execute(delete(LoginSession).where(LoginSession.user_id.in_(people)))
     db.execute(delete(SaleLine).where(SaleLine.sale_id.in_(select(Sale.id).where(Sale.shop_id == shop_id))))
     db.execute(delete(PurchaseLine).where(
         PurchaseLine.purchase_id.in_(select(Purchase.id).where(Purchase.shop_id == shop_id))))

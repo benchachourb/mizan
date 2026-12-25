@@ -48,8 +48,7 @@ def not_in_demo(user: User = Depends(current_user)) -> None:
 
 @router.get("/config")
 def public_config():
-    return {"demo": config.DEMO, "signup": config.ALLOW_SIGNUP, "recovery": config.CAN_MAIL,
-            "visit": config.VISITS}
+    return {"demo": config.DEMO, "signup": config.ALLOW_SIGNUP, "visit": config.VISITS}
 
 
 def sign_in(db: Session, user: User, response: Response) -> dict:
@@ -62,7 +61,6 @@ def sign_in(db: Session, user: User, response: Response) -> dict:
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
-    from ..recovery import keep_email
     if not config.ALLOW_SIGNUP:
         fail("signup_closed", 403)
     request.app.state.signups.check(db, "all")
@@ -75,8 +73,6 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
         db.flush()
     except IntegrityError:
         raise HTTPException(409, "email_taken") from None
-    if data.recovery:
-        keep_email(db, user, data.recovery)
     return sign_in(db, user, response)
 
 
