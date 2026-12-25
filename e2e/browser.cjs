@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('link', { name: 'Start selling' }).click();
   const sell = async () => {
+    await page.getByRole('button', { name: 'All products' }).click();
     await page.locator('.product', { hasText: 'Bread' }).click();
     await page.getByRole('button', { name: 'View cart' }).click();
     await page.getByRole('button', { name: 'Cash' }).click();
@@ -57,11 +58,11 @@ const server = http.createServer((req, res) => {
   assert.equal(await sales(), 1);
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
-  await page.locator('.product').waitFor();
+  await page.getByText('Scan a product').waitFor(); await page.locator('.product').waitFor({ state: 'attached' });
   await context.setOffline(true);
   started = Date.now();
   await page.reload();
-  await page.locator('.product').waitFor();
+  await page.getByText('Scan a product').waitFor(); await page.locator('.product').waitFor({ state: 'attached' });
   console.log(`offline visit ready in ${Date.now() - started} ms`);
   await sell();
   assert.equal(await sales(), 2);

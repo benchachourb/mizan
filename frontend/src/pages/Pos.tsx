@@ -4,6 +4,7 @@ import { api, ApiError } from '../api';
 import { useI18n } from '../i18n';
 import { Icon } from '../icons';
 import { CameraButton, CameraScan } from '../camera';
+import { CustomerOverlay, useCustomerWindow, type Bill } from '../customer';
 import { beep, collect, useScanner } from '../scanner';
 import { Avatar, byCode, codeOf, MONEY, parseMoney, State, useDebounced, useLoad, useSession, useToast } from '../ui';
 import type { Customer, Page, Product, Sale } from '../types';
@@ -26,7 +27,7 @@ export default function Pos() {
   const { data, error, reload } = useLoad<Page<Product>>(`products?size=200&popular=true&q=${encodeURIComponent(late)}`);
   const customers = useLoad<Customer[]>('customers');
   const [cart, setCart] = useState<{ product: Product; qty: number }[]>([]);
-  const [open, setOpen] = useState(false); // the basket, on a phone
+  const [open, setOpen] = useState(true); // on a phone: the sale's list, or else the products to tap
   const [discountText, setDiscount] = useState<string | null>(null); // null: the field is hidden
   const [paying, setPaying] = useState<'cash' | 'credit' | null>(null);
   const [adding, setAdding] = useState<{ name?: string; sku?: string } | null>(null);
@@ -36,6 +37,7 @@ export default function Pos() {
   const [done, setDone] = useState<{ sale: Sale; change: number } | null>(null);
   const [read, setRead] = useState<{ name: string; at: number } | null>(null); // the last barcode read
   const [camera, setCamera] = useState(false);
+  const [turned, setTurned] = useState(false); // the customer's screen, over this page
   const [invoice, setInvoice] = useState<Sale | null>(null);
   const requestId = useRef(newId());
   const search = useRef<HTMLInputElement>(null);
@@ -49,6 +51,7 @@ export default function Pos() {
   const total = subtotal - (discount ?? 0);
   const valid = cart.length > 0 && discount !== null && total >= 0;
   const locked = busy || uncertain;
+  const listing = open && !(data && !data.items.length && !cart.length); // a new shop first needs a product
   const shown = data?.items.filter((p) => !category || p.category === category);
 
   const setQty = (product: Product, change: (qty: number) => number) => {
@@ -73,7 +76,7 @@ export default function Pos() {
     try {
       const found = (await api<Page<Product>>(`products?size=200&q=${encodeURIComponent(code)}`)).items;
       const product = found.find((p) => p.sku === code) ?? (found.length === 1 ? found[0] : undefined);
-      if (product) { addOne(product); setQ(''); } else if (!found.length) { if (boss) create(code); else toast(t('not_found'), true); }
+      if (product) { addOne(product); setQ(''); setOpen(true); } else if (!found.length) { if (boss) create(code); else toast(t('not_found'), true); }
     } catch (e) { toast(t(codeOf(e)), true); }
   };
   // The barcode reader: works wherever the cursor is, one code after the other.
@@ -84,7 +87,7 @@ export default function Pos() {
       const product = await byCode(code);
       if (product?.active) {
         const enough = (cart.find((l) => l.product.id === product.id)?.qty ?? 0) < product.stock;
-        beep(enough); addOne(product); if (!enough) setCamera(false); setRead({ name: product.name, at: Date.now() });
+        setOpen(true); beep(enough); addOne(product); if (!enough) setCamera(false); setRead({ name: product.name, at: Date.now() });
       } else {
         beep(false); setCamera(false);
         if (product) toast(`${product.name}: ${t('inactive')}`, true); else if (boss) create(code); else toast(`${t('not_found')}: ${code}`, true);
@@ -92,6 +95,11 @@ export default function Pos() {
     } catch (e) { beep(false); toast(t(codeOf(e)), true); }
   };
   useScanner(readCode);
+  const bill: Bill = done ? { shop: me.shop.name, lines: [], discount: 0, total: done.sale.total, done: { change: done.change } }
+    : { shop: me.shop.name, discount: Math.max(0, discount ?? 0), total: Math.max(0, total), lines: cart.map(({ product: p, qty }) => ({ id: p.id, name: p.name, qty, price: p.price })) };
+  useCustomerWindow(bill, (code) => void readCode(code));
+  const showCustomer = () => { if (mouse && innerWidth > 1100) window.open('#customer', 'mizan-customer', 'popup,width=1024,height=768'); else setTurned(true); };
+  const customerButton = <button type="button" className="soft" onClick={showCustomer}><Icon name="screen" /> {t('customer_screen')}</button>;
   useEffect(() => { const code = collect(); if (code) void readCode(code); }, []);
   const create = (text: string) => setAdding(/^\d{6,}$/.test(text) ? { sku: text } : { name: text });
 
@@ -104,7 +112,7 @@ export default function Pos() {
         lines: cart.map((l) => ({ product_id: l.product.id, qty: l.qty })),
       });
       requestId.current = newId();
-      setUncertain(false); setPaying(null); setDone({ sale, change }); setCart([]); setDiscount(null); setOpen(false);
+      setUncertain(false); setPaying(null); setDone({ sale, change }); setCart([]); setDiscount(null);
       void reload(); void customers.reload();
     } catch (e) {
       const unknown = e instanceof ApiError && (e.status === 0 || e.status >= 500);
@@ -115,16 +123,19 @@ export default function Pos() {
   const finish = () => { setDone(null); setInvoice(null); if (mouse) search.current?.focus(); };
 
   return (
-    <div className="pos">
+    <div className={listing ? 'pos listing' : 'pos'}>
       <section>
         <h1 className="hidden">{t('pos')}</h1>
         <div className="row searchbar"><Icon name="search" />
           <input ref={search} className="search" type="search" autoFocus={mouse} enterKeyHint="search" value={q} placeholder={t('search_products')} aria-label={t('search_products')}
-            onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void scan(); }} />
+            onChange={(e) => { setQ(e.target.value); if (e.target.value) setOpen(false); }} onKeyDown={(e) => { if (e.key === 'Enter') void scan(); }} />
           <CameraButton onClick={() => { setRead(null); setCamera(true); }} />
           {boss && <button className="soft" aria-label={t('new_product')} onClick={() => setAdding({})}><Icon name="plus" /> <span>{t('new_product')}</span></button>}
         </div>
         <p className="scan-line small muted" role="status" key={read?.at}><Icon name="barcode" size={20} />{read ? <span>{t('last_read')} <b>{read.name}</b></span> : t('scan_ready')}</p>
+        <div className="only-phone switch" role="group" aria-label={t('pos')}>
+          <button aria-pressed={listing} onClick={() => { setOpen(true); setQ(''); }}>{t('cart')}{pieces > 0 && <span className="tag">{number(pieces)}</span>}</button>
+          <button aria-pressed={!listing} onClick={() => setOpen(false)}>{t('pick')}</button></div>
         {categories.length > 1 && <div className="chips" role="group" aria-label={t('category')}>
           {['', ...categories].map((c) => <button key={c} aria-pressed={c === category} onClick={() => setCategory(c)}>{c || t('everything')}</button>)}</div>}
         <State data={data} error={error} />
@@ -145,9 +156,10 @@ export default function Pos() {
       </section>
       <aside className={open ? 'card cart open' : 'card cart'} aria-label={t('cart')}>
         <div className="row between"><h2>{t('cart')} {pieces > 0 && <span className="tag">{number(pieces)}</span>}</h2>
-          <button className="ghost only-phone" aria-label={t('close')} onClick={() => setOpen(false)}><Icon name="close" /></button></div>
-        {!cart.length && <div className="empty muted"><Icon name="sell" size={44} /><p>{t('empty_cart')}</p></div>}
-        <ul ref={moving}>{cart.map(({ product: p, qty }) => (
+          {customerButton}</div>
+        {!cart.length && <div className="empty muted"><Icon name="barcode" size={64} /><p>{t('empty_cart')}</p>
+          <button className="primary big only-phone" onClick={() => { setRead(null); setCamera(true); }}><Icon name="camera" /> {t('camera_scan')}</button></div>}
+        <ul ref={moving}>{[...cart].reverse().map(({ product: p, qty }) => ( // the newest is on top, in sight
           <li key={p.id}><div><b>{p.name}</b><small className="muted">{money(p.price * qty)}</small></div>
             <div className="row stepper">
               <button disabled={locked} aria-label={`− ${p.name}`} onClick={() => setQty(p, (n) => n - 1)}>{qty > 1 ? '−' : <Icon name="trash" size={18} />}</button>
@@ -159,16 +171,21 @@ export default function Pos() {
         {cart.length > 0 && <>
           {discountText === null ? <button className="link" onClick={() => setDiscount('')}>{t('add_discount')}</button>
             : <label className="field"><span>{t('discount')}</span><input {...MONEY} autoFocus disabled={locked} value={discountText} placeholder="0" onChange={(e) => setDiscount(e.target.value)} /></label>}
-          <p className="row between total"><span>{t('total')}</span><strong key={total} className="changed">{money(Math.max(0, total))}</strong></p>
+          <div className="due"><p className="row between total"><span>{t('total')}</span><strong key={total} className="changed">{money(Math.max(0, total))}</strong></p>
           <div className="pay"><button className="primary big" disabled={!valid || locked} onClick={() => setPaying('cash')}><Icon name="cash" /> {t('cash')}</button>
-            <button className="credit big" disabled={!valid || locked} onClick={() => setPaying('credit')}><Icon name="book" /> {t('credit')}</button></div>
+            <button className="credit big" disabled={!valid || locked} onClick={() => setPaying('credit')}><Icon name="book" /> {t('credit')}</button></div></div>
         </>}
       </aside>
-      {pieces > 0 && !open && <button className="primary basket" onClick={() => setOpen(true)}><span className="count">{number(pieces)}</span><b>{t('see_cart')}</b><strong>{money(Math.max(0, total))}</strong></button>}
+      {pieces > 0 && !listing && <div className="basket basket-lines">
+        <ul aria-label={t('cart')}>{cart.slice(-3).map(({ product: p, qty }) => <li key={p.id}><b>{p.name}</b><span className="muted">× {number(qty)}</span><strong key={qty} className="changed">{money(p.price * qty)}</strong></li>)}</ul>
+        <div className="row">{cart.length > 3 ? <span className="muted small grow">+ {number(cart.length - 3)} {t('more_lines')}</span> : <span className="grow" />}{customerButton}</div>
+        <button className="primary" onClick={() => setOpen(true)}><span className="count">{number(pieces)}</span><b>{t('see_cart')}</b><strong>{money(Math.max(0, total))}</strong></button></div>}
       {paying && <Pay total={total} first={paying} customers={customers.data ?? []} busy={busy} uncertain={uncertain} submit={submit} onClose={() => { if (!locked) setPaying(null); }} />}
       {done && !invoice && <Done sale={done.sale} change={done.change} onClose={finish} onInvoice={() => setInvoice(done.sale)} />}
       {invoice && <Invoice sale={invoice} onClose={finish} />}
-      {camera && <CameraScan onClose={() => setCamera(false)}>{read && <p key={read.at} className="changed"><b>{read.name}</b> · {t('total')} <b>{money(Math.max(0, total))}</b></p>}</CameraScan>}
+      {camera && <CameraScan onClose={() => setCamera(false)}>{cart.length > 0 && <div className="basket-lines"><ul>{cart.slice(-3).map(({ product: p, qty }) => <li key={p.id}><b>{p.name}</b><span className="muted">× {number(qty)}</span><strong key={qty} className="changed">{money(p.price * qty)}</strong></li>)}</ul>
+        <p className="row between total"><span>{t('total')}</span><strong key={total} className="changed">{money(Math.max(0, total))}</strong></p></div>}</CameraScan>}
+      {turned && <CustomerOverlay bill={bill} onClose={() => setTurned(false)} />}
       {adding && <ProductEditor start={adding} categories={categories} onClose={() => setAdding(null)} onSaved={added} />}
       {counting && <StockCount product={counting} onClose={() => setCounting(null)} onSaved={added} />}
     </div>

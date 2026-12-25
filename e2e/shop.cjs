@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 
 const URL = 'http://127.0.0.1:8123/';
-const READY = { dashboard: '.chart', pos: '.product', products: '.list li', customers: '.list li', settings: 'tbody tr >> nth=6' }; // shown once the data is there
+const READY = { dashboard: '.chart', pos: '.search', products: '.list li', customers: '.list li', settings: 'tbody tr >> nth=6' }; // shown once the data is there
 const SHOTS = process.env.SHOTS; // optional folder for screenshots
 
 (async () => {
@@ -48,6 +48,8 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await fresh.getByLabel('How many do you have?').fill('2');
   await fresh.getByRole('button', { name: 'Save' }).click();
   await fresh.getByRole('link', { name: 'Start selling' }).click();
+  await fresh.locator('.cart').getByText('Scan a product').waitFor(); // empty until something is scanned or picked
+  await fresh.getByRole('button', { name: 'All products' }).click();
   await fresh.locator('.product', { hasText: 'Bread' }).click();
   await fresh.getByRole('button', { name: 'View cart' }).click();
   await fresh.getByRole('button', { name: 'Cash' }).click();
@@ -223,6 +225,22 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await till.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')); });
   await camera(); await till.getByText('The camera is blocked').waitFor();
 
+  // The customer's screen: a second window shows the sale, and takes barcodes too.
+  {
+    const till2 = await open('cashier@demo.dz'); await till2.locator('.product').first().waitFor();
+    const [screen] = await Promise.all([till2.waitForEvent('popup'), till2.getByRole('button', { name: 'Customer screen' }).click()]);
+    await screen.getByText('Welcome').waitFor();
+    await till2.locator('.product:not(.out)').first().click(); await till2.locator('.product:not(.out)').nth(1).click();
+    await screen.locator('.bill li').nth(1).waitFor();
+    assert.equal(await screen.locator('.sum strong').innerText(), await till2.locator('.total strong').innerText());
+    await screen.keyboard.type('5449000000996'); await screen.keyboard.press('Enter'); // read in the customer's window
+    await screen.locator('.bill li', { hasText: 'Soda can' }).waitFor();
+    await screen.reload(); await screen.locator('.bill li').nth(2).waitFor(); // still there
+    await till2.evaluate(() => { location.hash = 'customers'; });
+    await screen.getByText('Welcome').waitFor();
+    await screen.close();
+  }
+
   // Two devices, one shop: what the cashier sells changes the owner's screen, without touching it.
   const boss = await open('owner@demo.dz'), staff = await visit({ width: 390, height: 800 });
   await boss.evaluate(() => { location.hash = 'settings'; });
@@ -232,7 +250,7 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await staff.goto(/http\S+/.exec(await boss.evaluate(() => window.sent))[0]);
   assert.equal(await staff.getByLabel('Phone or email').inputValue(), 'cashier@demo.dz');
   await staff.getByLabel('Password', { exact: true }).fill('demo1234'); await staff.getByRole('button', { name: 'Sign in' }).click();
-  await staff.locator('.product').first().waitFor();
+  await staff.locator('.search').waitFor();
   assert.ok(!staff.url().includes('login='));
   await boss.evaluate(() => { location.hash = 'products'; }); await boss.locator('.list li').first().waitFor();
   const seen = async () => boss.locator('.list').innerText(), shelves = await seen();
@@ -255,9 +273,10 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   }
   if (SHOTS) {
     await go(phone, 'pos');
+    await phone.locator('.switch button').nth(1).click();
     for (const i of [0, 1, 4]) await phone.locator('.product:not(.out)').nth(i).click();
     await shot(phone, 'phone-pos');
-    await phone.locator('.basket').click(); await shot(phone, 'phone-cart');
+    await phone.locator('.basket .primary').click(); await shot(phone, 'phone-cart');
     await phone.locator('.pay .primary').click(); await phone.locator('.chips.wrap button').nth(2).click(); await shot(phone, 'phone-pay');
     await phone.locator('.ways button').nth(1).click(); await shot(phone, 'phone-credit');
     const guest = await visit({ width: 390, height: 800 });

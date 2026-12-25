@@ -15,6 +15,7 @@ import Sales from './pages/Sales';
 import Settings from './pages/Settings';
 import { Icon, type IconName } from './icons';
 import { useLive } from './live';
+import { CustomerWindow } from './customer';
 import { beep, keep, useScanner } from './scanner';
 import { codeOf, Loading, Session, Toast } from './ui';
 import type { Me, Role } from './types';
@@ -50,7 +51,8 @@ function App() {
   const timer = useRef(0);
   const i18n = useMemo(() => translator(lang), [lang]);
   const { t } = i18n;
-  useLive(!!me);
+  const customer = hash === 'customer'; // a second window, turned to the customer
+  useLive(!!me && !customer);
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
@@ -80,7 +82,8 @@ function App() {
   </div>;
 
   let body;
-  if (me === undefined) body = <div className="center">{problem ? <p>{t(problem)}</p> : <Loading />}</div>;
+  if (customer) body = <CustomerWindow />;
+  else if (me === undefined) body = <div className="center">{problem ? <p>{t(problem)}</p> : <Loading />}</div>;
   else if (!me) body = <div className="outside"><header className="row between"><div className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="40" /><b>Mizan · ميزان</b></div>{tools}</header><Login enter={setMe} /></div>;
   else {
     const pages = PAGES.filter((p) => LEVEL[me.role] >= p.level);
