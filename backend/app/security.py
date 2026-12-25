@@ -1,15 +1,13 @@
 import hashlib
 import hmac
 import secrets
-import time
-from collections import defaultdict
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import delete
-from sqlalchemy.orm import Session
+from sqlalchemy import DateTime, String, delete, func, select
+from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from .models import LoginSession, User, now
+from .models import Base, LoginSession, User, now
 
 COOKIE = "mizan_session"
 LIFETIME = timedelta(days=7)
@@ -33,22 +31,33 @@ def check_password(password: str, stored: str) -> bool:
 NOBODY = hash_password(secrets.token_hex(16))  # checked for unknown emails, so timing reveals nothing
 
 
-class LoginLimiter:
-    """At most `most` events per key in `seconds`. In memory: one process only."""
+class Attempt(Base):
+    """Failed sign-ins and new shops, to slow down guessing."""
+    __tablename__ = "attempts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(220), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
-    def __init__(self, most: int = 10, seconds: int = 900):
-        self.most, self.seconds = most, seconds
-        self.failures: dict[str, list[float]] = defaultdict(list)
 
-    def check(self, email: str) -> None:
-        recent = [t for t in self.failures.pop(email, []) if t > time.monotonic() - self.seconds]
-        if recent:
-            self.failures[email] = recent
-        if len(recent) >= self.most:
+class Limit:
+    """At most `most` events per key in `seconds`. Kept in the database, so it holds across servers."""
+
+    def __init__(self, name: str, most: int, seconds: int):
+        self.name, self.most, self.seconds = name, most, seconds
+
+    def check(self, db: Session, key: str) -> None:
+        since = now() - timedelta(seconds=self.seconds)
+        recent = select(func.count()).where(Attempt.key == f"{self.name}:{key}", Attempt.at > since)
+        if db.scalar(recent) >= self.most:
             raise HTTPException(429, "too_many_attempts")
 
-    def record(self, email: str) -> None:
-        self.failures[email].append(time.monotonic())
+    def record(self, db: Session, key: str) -> None:
+        db.execute(delete(Attempt).where(Attempt.at < now() - timedelta(days=1)))
+        db.add(Attempt(key=f"{self.name}:{key}"))
+        db.commit()
+
+    def clear(self, db: Session, key: str) -> None:
+        db.execute(delete(Attempt).where(Attempt.key == f"{self.name}:{key}"))
 
 
 def _digest(token: str) -> str:

@@ -3,7 +3,7 @@ import { api } from '../api';
 import { Icon } from '../icons';
 import { beep, useScanner } from '../scanner';
 import { useI18n } from '../i18n';
-import { Field, formText, State, Table, useAction, useLoad, useSession } from '../ui';
+import { Field, formText, Modal, State, Table, useAction, useLoad, useSession, useToast } from '../ui';
 import type { AuditRow, Member, Role, Shop } from '../types';
 
 const ROLES: Role[] = ['cashier', 'manager', 'owner'];
@@ -28,6 +28,13 @@ export default function Settings() {
   const team = useLoad<Member[]>('team');
   const audit = useLoad<AuditRow[]>('audit');
   const refresh = () => Promise.all([team.reload(), audit.reload()]);
+  const toast = useToast();
+  const [forgot, setForgot] = useState<Member | null>(null);
+  const invite = async (m: Member) => {
+    const text = `${t('invite_text')} ${me.shop.name}\n${location.origin}${location.pathname}?login=${encodeURIComponent(m.email)}`;
+    if (navigator.share) await navigator.share({ text }).catch(() => {});
+    else await navigator.clipboard.writeText(text).then(() => toast(t('copied')), () => toast(text));
+  };
   const change = (m: Member, part: Partial<Member>) => void run(async () => { await api(`team/${m.id}`, { role: m.role, active: m.active, ...part }, 'PUT'); await refresh(); }, 'saved');
   return (
     <>
@@ -42,18 +49,26 @@ export default function Settings() {
         </form>
       </section>
       <ReaderTest />
-      <section className="card"><h2>{t('team')}</h2><State {...team} />
-        {team.data && <Table head={[t('name'), t('login'), t('role'), t('status')]}>
-          {team.data.map((m) => <tr key={m.id}><td><b>{m.name}</b></td><td><bdi>{m.email}</bdi></td>
-            <td>{m.id === me.id ? t(m.role) : <select aria-label={`${t('role')} ${m.name}`} value={m.role} disabled={busy} onChange={(e) => change(m, { role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select>}</td>
-            <td>{m.id === me.id ? t('active') : <label><input type="checkbox" checked={m.active} disabled={busy} onChange={(e) => change(m, { active: e.target.checked })} /> {t(m.active ? 'active' : 'inactive')}</label>}</td></tr>)}
-        </Table>}
+      <section className="card"><h2>{t('team')}</h2><p className="muted">{t(me.trial ? 'team_alone' : 'team_help')}</p><State {...team} />
+        <ul className="people">{team.data?.map((m) => <li key={m.id}>
+          <div><b>{m.name}</b><br /><small className="muted"><bdi>{m.email}</bdi></small></div>
+          {m.id === me.id ? <span className="muted">{t(m.role)}</span> : <>
+            <select aria-label={`${t('role')} ${m.name}`} value={m.role} disabled={busy} onChange={(e) => change(m, { role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select>
+            <div className="row">
+              {!me.trial && m.active && <button type="button" className="soft" onClick={() => void invite(m)}><Icon name="chat" /> {t('invite')}</button>}
+              <button type="button" onClick={() => setForgot(m)}>{t('password_reset')}</button>
+              <label><input type="checkbox" checked={m.active} disabled={busy} onChange={(e) => change(m, { active: e.target.checked })} /> {t('may_enter')}</label>
+            </div></>}
+        </li>)}</ul>
         <form className="form two" onSubmit={(e) => { const f = formText(e), form = e.currentTarget; void run(async () => { await api('team', f); form.reset(); await refresh(); }, 'saved'); }}>
           <Field label={t('name')} name="name" maxLength={80} autoComplete="off" /><Field label={t('login')} name="email" maxLength={200} dir="ltr" autoComplete="off" />
           <Field label={t('password')} name="password" type="password" minLength={8} dir="ltr" autoComplete="new-password" />
           <label className="field"><span>{t('role')}</span><select name="role">{ROLES.map((r) => <option key={r} value={r}>{t(r)}</option>)}</select></label>
-          <button disabled={busy}>+ {t('add')}</button>
+          <button disabled={busy}><Icon name="plus" /> {t('add_member')}</button>
         </form>
+        {forgot && <Modal title={`${t('password_reset')}: ${forgot.name}`} onClose={() => setForgot(null)}>
+          <form className="form" onSubmit={(e) => { const f = formText(e); void run(async () => { await api(`team/${forgot.id}`, { role: forgot.role, active: forgot.active, ...f }, 'PUT'); setForgot(null); await refresh(); }, 'saved'); }}>
+            <Field label={t('new_password')} name="password" type="password" minLength={8} maxLength={200} dir="ltr" autoComplete="new-password" /><button className="primary" disabled={busy}>{t('save')}</button></form></Modal>}
       </section>
       <section className="card"><h2>{t('audit')}</h2><State {...audit} />
         {audit.data && <div className="scroll" tabIndex={0} role="region" aria-label={t('details_table')}><Table head={[t('date'), t('name'), t('action'), t('note')]} empty={!audit.data.length}>

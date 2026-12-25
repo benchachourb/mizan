@@ -223,6 +223,27 @@ const SHOTS = process.env.SHOTS; // optional folder for screenshots
   await till.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('', 'NotAllowedError')); });
   await camera(); await till.getByText('The camera is blocked').waitFor();
 
+  // Two devices, one shop: what the cashier sells changes the owner's screen, without touching it.
+  const boss = await open('owner@demo.dz'), staff = await visit({ width: 390, height: 800 });
+  await boss.evaluate(() => { location.hash = 'settings'; });
+  const row = boss.locator('.people li', { hasText: 'cashier@demo.dz' });
+  await boss.evaluate(() => { navigator.share = async ({ text }) => { window.sent = text; }; });
+  await row.getByRole('button', { name: 'Send the link' }).click();
+  await staff.goto(/http\S+/.exec(await boss.evaluate(() => window.sent))[0]);
+  assert.equal(await staff.getByLabel('Phone or email').inputValue(), 'cashier@demo.dz');
+  await staff.getByLabel('Password', { exact: true }).fill('demo1234'); await staff.getByRole('button', { name: 'Sign in' }).click();
+  await staff.locator('.product').first().waitFor();
+  assert.ok(!staff.url().includes('login='));
+  await boss.evaluate(() => { location.hash = 'products'; }); await boss.locator('.list li').first().waitFor();
+  const seen = async () => boss.locator('.list').innerText(), shelves = await seen();
+  await boss.waitForTimeout(500);
+  await staff.evaluate(async () => {
+    const { items } = await (await fetch('/api/products?size=200')).json(), product = items.sort((a, b) => a.name.localeCompare(b.name));
+    for (const p of product.slice(0, 5)) await fetch('/api/sales', { method: 'POST', headers: { 'X-Mizan': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ request_id: `live-${p.id}-0123456789`, customer_id: null, discount: 0, paid: p.price, lines: [{ product_id: p.id, qty: 1 }] }) }).then((r) => { if (!r.ok) throw new Error(String(r.status)); });
+  });
+  for (let i = 0; i < 70 && await seen() === shelves; i++) await boss.waitForTimeout(200);
+  assert.notEqual(await seen(), shelves);
+
   const phone = await open('manager@demo.dz', { width: 390, height: 800 });
   await phone.evaluate(() => localStorage.setItem('lang', 'ar'));
   await phone.reload();

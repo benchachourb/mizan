@@ -7,9 +7,11 @@ import type { Me } from '../types';
 
 const POINTS: [IconName, string][] = [['sell', 'point_sell'], ['book', 'point_credit'], ['box', 'point_stock']];
 
+const INVITED = new URLSearchParams(location.search).get('login') ?? ''; // the link the owner sends to the staff
+
 export default function Login({ enter }: { enter: (me: Me) => void }) {
   const { t } = useI18n();
-  const [choice, setCreate] = useState<boolean | null>(() => (localStorage.getItem('known') ? false : null));
+  const [choice, setCreate] = useState<boolean | null>(() => (INVITED || localStorage.getItem('known') ? false : null));
   const [show, setShow] = useState(false);
   const { busy, run } = useAction();
   const { data: config } = useLoad<{ demo: boolean; signup: boolean }>('config');
@@ -23,12 +25,13 @@ export default function Login({ enter }: { enter: (me: Me) => void }) {
       <form className="card" key={String(create)} onSubmit={(e) => { const f = formText(e); void run(async () => {
         const me = await api<Me>(create ? 'register' : 'login', f);
         try { localStorage.setItem('known', '1'); } catch { /* private mode */ }
-        location.hash = '';
+        history.replaceState(null, '', location.pathname);
+        dispatchEvent(new Event('hashchange'));
         enter(me);
       }); }}>
         <div><h2>{t(create ? 'sign_up' : 'sign_in')}</h2>{create && <p className="muted small">{t('sign_up_note')}</p>}</div>
         {create && <Field label={t('shop_name')} name="shop_name" maxLength={80} placeholder={t('shop_example')} />}
-        <Field label={t('login')} name="email" maxLength={200} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="0555 12 34 56" />
+        <Field label={t('login')} name="email" defaultValue={INVITED} maxLength={200} autoComplete="username" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="0555 12 34 56" />
         <div className="secret"><Field label={t(create ? 'new_password' : 'password')} name="password" type={show ? 'text' : 'password'} dir="ltr" minLength={create ? 8 : 1} maxLength={200} autoComplete={create ? 'new-password' : 'current-password'} />
           <button type="button" className="ghost" aria-label={t('show_password')} aria-pressed={show} onClick={() => setShow(!show)}><Icon name="eye" /></button></div>
         {create && <p className="muted small">{t('password_note')}</p>}

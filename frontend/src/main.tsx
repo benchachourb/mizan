@@ -14,6 +14,7 @@ import Purchases from './pages/Purchases';
 import Sales from './pages/Sales';
 import Settings from './pages/Settings';
 import { Icon, type IconName } from './icons';
+import { useLive } from './live';
 import { beep, keep, useScanner } from './scanner';
 import { codeOf, Loading, Session, Toast } from './ui';
 import type { Me, Role } from './types';
@@ -49,6 +50,7 @@ function App() {
   const timer = useRef(0);
   const i18n = useMemo(() => translator(lang), [lang]);
   const { t } = i18n;
+  useLive(!!me);
 
   useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; }, [lang]);
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);

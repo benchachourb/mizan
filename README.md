@@ -39,13 +39,25 @@ server, and the SQLite database is saved in the browser after every change. The 
 
 The first visit downloads about 12 MB and is ready a few seconds later. Later visits use the saved copy.
 
-For a real shop, run the server with PostgreSQL through `DATABASE_URL`, so that every device shares one database:
+## One database for the whole staff
+
+A real shop needs a server and PostgreSQL. Everyone then signs in from their own phone or computer and sees the same products,
+stock, sales and customer credit. A sale on one device appears on the others within about 12 seconds.
+
+To put it online with [Vercel](https://vercel.com) and [Neon](https://neon.com):
+
+1. Import this repository in Vercel. `vercel.json` and `pyproject.toml` hold the settings.
+2. In the project, open *Storage*, create a Neon database in Frankfurt and connect it. This sets `DATABASE_URL`.
+3. Redeploy, open the site, and register the shop. The tables are created on the first start.
+4. Add the staff in *Shop and team*, and send each one the sign-in link. The owner can also set a new password for them there.
+
+Vercel's free plan is for personal, non-commercial use. A shop that earns money needs a paid plan or another host, for example with the `Dockerfile`.
 
 | Variable | Meaning | Default |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL or SQLite address | `sqlite:///mizan.db` |
-| `COOKIE_SECURE` | `1` behind HTTPS | `0` |
-| `ALLOW_SIGNUP` | `0` stops new shops from registering | `1` |
+| `COOKIE_SECURE` | `1` behind HTTPS | `0` (`1` on Vercel) |
+| `ALLOW_SIGNUP` | `0` stops new shops from registering (do this once yours is open) | `1` |
 | `APP_TIMEZONE` | time zone for daily reports | `Africa/Algiers` |
 
 ## On a phone
@@ -115,7 +127,7 @@ e2e/                      browser test
 
 - The browser demo keeps one copy per browser. Use it in one tab at a time, and clearing the browser's data erases it.
 - Tables are created at startup; add Alembic migrations before changing the schema of a live shop.
-- The login and sign-up limiters live in memory, so they count per server process. Phone numbers are not verified.
-- No password reset, and the sign-up form says so. Refunds cover the whole invoice only.
+- Phone numbers are not verified.
+- An owner who forgets their password cannot reset it, and the sign-up form says so. The owner resets everyone else's. Refunds cover the whole invoice only.
 - Before going online: HTTPS, `COOKIE_SECURE=1`, database backups, and no demo accounts.
 - Invoices have not been reviewed against Algerian tax law.

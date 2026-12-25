@@ -1,11 +1,11 @@
 """Sign-up, sign-in, shop settings, team and audit log."""
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from .. import config
-from ..models import AuditLog, LoginSession, Shop, User
+from ..models import AuditLog, Customer, LedgerEntry, LoginSession, Product, Shop, StockMove, User
 from ..schemas import LoginIn, RegisterIn, ShopIn, UserEdit, UserIn
 from ..security import (
     COOKIE,
@@ -60,8 +60,8 @@ def sign_in(db: Session, user: User, response: Response) -> dict:
 def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
     if not config.ALLOW_SIGNUP:
         fail("signup_closed", 403)
-    request.app.state.signups.check("all")
-    request.app.state.signups.record("all")
+    request.app.state.signups.check(db, "all")
+    request.app.state.signups.record(db, "all")
     phone = "" if "@" in data.email else data.email
     user = User(shop=Shop(name=data.shop_name, phone=phone), name=data.name or data.shop_name,
                 email=data.email, role="owner", password=hash_password(data.password))
@@ -77,13 +77,13 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
 def login(data: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     limiter = request.app.state.limiter
     if not config.DEMO:  # demo passwords are public: a lockout would only block other visitors
-        limiter.check(data.email)
+        limiter.check(db, data.email)
     user = db.scalar(select(User).where(User.email == data.email))
     correct = check_password(data.password, user.password if user else NOBODY)
     if not (user and correct and user.active):
-        limiter.record(data.email)
+        limiter.record(db, data.email)
         fail("wrong_login", 401)
-    limiter.failures.pop(data.email, None)
+    limiter.clear(db, data.email)
     return sign_in(db, user, response)
 
 
@@ -97,6 +97,15 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 @router.get("/me")
 def me(user: User = Depends(current_user)):
     return me_out(user)
+
+
+@router.get("/pulse")
+def pulse(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A short text that changes when anyone in the shop does something. Every open screen asks for it
+    often and reloads only when it is different, so all devices show the same shop."""
+    newest = [select(func.max(t.id)).where(t.shop_id == user.shop_id).scalar_subquery()
+              for t in (AuditLog, StockMove, LedgerEntry, Customer, Product)]
+    return {"at": "-".join(str(n or 0) for n in db.execute(select(*newest)).one())}
 
 
 @router.put("/shop", dependencies=[Depends(not_in_demo)])
@@ -128,13 +137,17 @@ def add_member(data: UserIn, user: User = Depends(require("owner")), db: Session
 
 
 @router.put("/team/{member_id}", dependencies=[Depends(not_in_demo)])
-def edit_member(member_id: int, data: UserEdit, user: User = Depends(require("owner")),
+def edit_member(member_id: int, data: UserEdit, request: Request, user: User = Depends(require("owner")),
                 db: Session = Depends(get_db)):
     if member_id == user.id:
         fail("cannot_edit_self")  # also guarantees a shop always keeps an owner
     member = owned(db, User, user.shop_id, member_id)
     member.role, member.active = data.role, data.active
-    if not member.active:
+    if data.password:
+        member.password = hash_password(data.password)
+        request.app.state.limiter.clear(db, member.email)
+        audit(db, user, "password_reset", member.name)
+    if data.password or not member.active:
         db.execute(delete(LoginSession).where(LoginSession.user_id == member.id))
     audit(db, user, "member_edited", f"{member.name}: {member.role}, {'on' if member.active else 'off'}")
     db.commit()

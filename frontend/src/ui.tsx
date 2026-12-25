@@ -27,6 +27,7 @@ export function useLoad<T>(path: string) {
     }
   }, [path]);
   useEffect(() => { void reload(); return () => { latest.current++; }; }, [reload]);
+  useEffect(() => { addEventListener('shop-changed', reload); return () => removeEventListener('shop-changed', reload); }, [reload]);
   return { ...state, reload };
 }
 

@@ -1,3 +1,6 @@
+import tomllib
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from .conftest import HEADERS, member, new_shop, product, sell
@@ -76,3 +79,36 @@ def test_sign_up_limit(app):
     client = TestClient(app, headers=HEADERS)
     assert client.post("/api/register", json=data).status_code == 201
     assert client.post("/api/register", json={**data, "email": "b@test.dz"}).status_code == 429
+
+
+def test_devices_see_each_other(app, owner):
+    cashier, stranger = member(app, owner, "cashier"), new_shop(app, "other@test.dz")
+    before, outside = cashier.get("/api/pulse").json(), stranger.get("/api/pulse").json()
+    assert cashier.get("/api/pulse").json() == before
+    product(owner)
+    assert cashier.get("/api/pulse").json() != before
+    assert stranger.get("/api/pulse").json() == outside
+    assert TestClient(app).get("/api/pulse").status_code == 401
+
+
+def test_owner_resets_a_password(app, owner):
+    cashier = member(app, owner, "cashier")
+    person = next(m for m in owner.get("/api/team").json() if m["role"] == "cashier")
+    login = {"email": person["email"], "password": "wrong"}
+    guest = TestClient(app, headers=HEADERS)
+    for _ in range(10):
+        guest.post("/api/login", json=login)
+    assert guest.post("/api/login", json=login).status_code == 429
+    edit = {"role": "cashier", "active": True, "password": "password2"}
+    assert cashier.put(f"/api/team/{person['id']}", json=edit).status_code == 403
+    assert owner.put(f"/api/team/{person['id']}", json=edit).status_code == 200
+    assert cashier.get("/api/me").status_code == 401  # signed out everywhere
+    assert guest.post("/api/login", json={**login, "password": "password1"}).status_code == 401
+    assert guest.post("/api/login", json={**login, "password": "password2"}).status_code == 200
+
+
+def test_hosting_installs_the_same_packages():
+    """Vercel reads the list in the pyproject.toml at the top."""
+    backend = Path(__file__).parents[1]
+    hosting = tomllib.loads((backend.parent / "pyproject.toml").read_text())["project"]["dependencies"]
+    assert hosting == (backend / "requirements.txt").read_text().split()

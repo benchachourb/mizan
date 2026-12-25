@@ -65,6 +65,7 @@ class UserIn(Body):
 class UserEdit(Body):
     role: Role
     active: bool
+    password: Password | None = None  # a new one, when the member forgot theirs
 
 
 class ProductIn(Body):

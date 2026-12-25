@@ -4,25 +4,32 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import sessionmaker
 
 from . import config
 from .models import Base
 from .routers import account, reports, sales, stock
-from .security import LoginLimiter
+from .security import Limit
 
 FRONTEND = Path(__file__).parents[2] / "frontend" / "dist"
 
 
 def make_sessions(url: str) -> sessionmaker:
-    engine = create_engine(url, connect_args={"timeout": 15} if url.startswith("sqlite") else {})
+    if url.startswith("sqlite"):
+        engine = create_engine(url, connect_args={"timeout": 15})
+    else:
+        # Hosted databases close idle connections, and their poolers do not keep prepared statements.
+        engine = create_engine(url, pool_pre_ping=True, connect_args={"prepare_threshold": None})
     if engine.dialect.name == "sqlite":
         @event.listens_for(engine, "connect")
         def setup(connection, _):
             connection.execute("PRAGMA journal_mode=WAL")
             connection.execute("PRAGMA foreign_keys=ON")
-    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        if engine.dialect.name == "postgresql":  # several servers may start at the same moment
+            connection.execute(text("SELECT pg_advisory_xact_lock(7461)"))
+        Base.metadata.create_all(connection)
     return sessionmaker(engine, expire_on_commit=False)
 
 
@@ -32,8 +39,8 @@ def create_app(database_url: str | None = None) -> FastAPI:
         database_url = prepare()
     app = FastAPI(title="Mizan API", version="1.0.0", docs_url="/api/docs", openapi_url="/api/openapi.json")
     app.state.sessions = make_sessions(database_url or config.DATABASE_URL)
-    app.state.limiter = LoginLimiter()
-    app.state.signups = LoginLimiter(most=200, seconds=3600)  # for the whole server
+    app.state.limiter = Limit("login", most=10, seconds=900)
+    app.state.signups = Limit("signup", most=200, seconds=3600)  # for the whole server
 
     @app.middleware("http")
     async def protect(request: Request, call_next):

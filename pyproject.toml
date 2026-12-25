@@ -1,0 +1,17 @@
+# Read by Vercel only (see index.py). Everything else installs backend/requirements.txt.
+[project]
+name = "mizan"
+version = "1.0.0"
+requires-python = "~=3.13.0"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn>=0.30",
+  "sqlalchemy>=2.0.30",
+  "psycopg[binary]>=3.2",
+]
+
+[tool.vercel]
+entrypoint = "index:app"
+
+[tool.vercel.fastapi.static]
+cdn = true  # the interface is public; only /api/ needs the server
