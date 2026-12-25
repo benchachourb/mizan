@@ -99,7 +99,7 @@ function App() {
             {tools}
             <div className="row between"><div><b>{me.name}</b><br /><small>{t(me.role)}</small></div><button onClick={() => void signOut()}><Icon name="out" size={18} /> {t('sign_out')}</button></div>
           </aside>
-          <main key={page.id} className={`content page-${page.id}`}>{me.trial && <p className="notice small trial">{t('trial_banner')}</p>}<page.view /></main>
+          <main key={page.id} className={`content page-${page.id}`}>{(me.trial || me.visit) && <p className="notice small trial">{t(me.visit ? 'visit_banner' : 'trial_banner')}</p>}<page.view /></main>
           <nav className="tabs" aria-label={t('menu')}>{(pages.length > 5 ? pages.filter((p) => p.tab) : pages).map((p) => <a key={p.id} href={`#${p.id}`} aria-current={p === page && !menu ? 'page' : undefined} onClick={() => setMenu(false)}><Icon name={p.icon} />{t(p.id)}</a>)}
             <button aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="more" />{t('more')}</button></nav>
         </div>

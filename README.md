@@ -6,7 +6,9 @@ A multi-shop management platform for small retailers: point of sale, stock, purc
 invoices with VAT, profit reports and a reorder forecast. Arabic (RTL), French and English.
 Made for shopkeepers who are not used to software: a phone number opens a shop, and a name and a price are enough to sell.
 
-**[Open Mizan](https://benchachourb.github.io/mizan/)**: open your own trial shop in three fields, or look around a sample one. There is no server behind it: the same Python backend runs inside your browser, your shop is saved there, and it keeps working without a connection.
+**[Open Mizan](https://mizan-phi-two.vercel.app/)**: look around a sample shop of your own (made-up data, deleted after a day), or open a real one. It runs on Vercel with a PostgreSQL database.
+
+There is also [a version without a server](https://benchachourb.github.io/mizan/): the same Python backend runs inside your browser and keeps working without a connection.
 
 ![Dashboard](docs/dashboard.webp)
 ![Point of sale](docs/pos.webp)
@@ -58,7 +60,17 @@ Vercel's free plan is for personal, non-commercial use. A shop that earns money 
 | `DATABASE_URL` | PostgreSQL or SQLite address | `sqlite:///mizan.db` |
 | `COOKIE_SECURE` | `1` behind HTTPS | `0` (`1` on Vercel) |
 | `ALLOW_SIGNUP` | `0` stops new shops from registering (do this once yours is open) | `1` |
+| `SMTP_USER`, `SMTP_PASSWORD` | the mail account that sends password codes; without them recovery is off | none |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM` | for a provider other than Gmail (TLS from the start) | `smtp.gmail.com`, `465`, the user |
+| `SAMPLE_VISITS` | `1` lets visitors open a sample shop | `0` (`1` on Vercel) |
 | `APP_TIMEZONE` | time zone for daily reports | `Africa/Algiers` |
+
+### A forgotten password
+
+Type the phone number or email of the account, and a six-digit code goes to its recovery email. The code lasts 15 minutes, takes five tries
+and works once. Setting a new password signs the account out everywhere. Text messages are not used, because they cost money: people who sign in
+with a phone number add an email when they register or in *Shop and team*. With Gmail, create an account for the shop, turn on 2-step verification,
+make an [app password](https://support.google.com/accounts/answer/185833), and save it as `SMTP_PASSWORD`. The code is in `backend/app/recovery.py`.
 
 ## On a phone
 
@@ -130,6 +142,6 @@ e2e/                      browser test
 - The browser demo keeps one copy per browser. Use it in one tab at a time, and clearing the browser's data erases it.
 - Tables are created at startup; add Alembic migrations before changing the schema of a live shop.
 - Phone numbers are not verified.
-- An owner who forgets their password cannot reset it, and the sign-up form says so. The owner resets everyone else's. Refunds cover the whole invoice only.
+- An owner with no recovery email cannot reset a forgotten password. Refunds cover the whole invoice only.
 - Before going online: HTTPS, `COOKIE_SECURE=1`, database backups, and no demo accounts.
 - Invoices have not been reviewed against Algerian tax law.

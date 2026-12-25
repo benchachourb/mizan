@@ -1,7 +1,7 @@
 export type Role = 'owner' | 'manager' | 'cashier';
 export interface Shop { name: string; address: string; phone: string; tax_id: string }
 export interface Member { id: number; name: string; email: string; role: Role; active: boolean }
-export interface Me extends Member { shop: Shop; trial: boolean }
+export interface Me extends Member { shop: Shop; trial: boolean; visit?: boolean }
 export interface Page<T> { total: number; items: T[] }
 export interface Product {
   id: number; sku: string; name: string; category: string; cost?: number; price: number;

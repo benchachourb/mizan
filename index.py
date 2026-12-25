@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 sys.path.insert(0, str(Path(__file__).parent / "backend"))
 os.environ.setdefault("COOKIE_SECURE", "1")
+os.environ.setdefault("SAMPLE_VISITS", "1")
 
 
 def find_database() -> str:

@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, object_session
 
 from .. import config
 from ..models import AuditLog, Customer, LedgerEntry, LoginSession, Product, Shop, StockMove, User
@@ -20,6 +20,7 @@ from ..security import (
     require,
 )
 from ..services import audit, fail, iso, owned
+from ..visits import Visit, open_visit
 
 router = APIRouter(prefix="/api", tags=["account"])
 SHOWCASE = 1  # the demo shop everyone shares: the first one in its database
@@ -35,7 +36,9 @@ def user_out(u: User) -> dict:
 
 def me_out(u: User) -> dict:
     # trial: a visitor's own shop on the public demo, which disappears when the server restarts
-    return {**user_out(u), "shop": shop_out(u.shop), "trial": config.DEMO and u.shop_id != SHOWCASE}
+    # visit: a sample shop of the visitor's own, deleted after a day
+    return {**user_out(u), "shop": shop_out(u.shop), "trial": config.DEMO and u.shop_id != SHOWCASE,
+            "visit": object_session(u).get(Visit, u.shop_id) is not None}
 
 
 def not_in_demo(user: User = Depends(current_user)) -> None:
@@ -45,7 +48,8 @@ def not_in_demo(user: User = Depends(current_user)) -> None:
 
 @router.get("/config")
 def public_config():
-    return {"demo": config.DEMO, "signup": config.ALLOW_SIGNUP}
+    return {"demo": config.DEMO, "signup": config.ALLOW_SIGNUP, "recovery": config.CAN_MAIL,
+            "visit": config.VISITS}
 
 
 def sign_in(db: Session, user: User, response: Response) -> dict:
@@ -58,6 +62,7 @@ def sign_in(db: Session, user: User, response: Response) -> dict:
 
 @router.post("/register", status_code=201)
 def register(data: RegisterIn, request: Request, response: Response, db: Session = Depends(get_db)):
+    from ..recovery import keep_email
     if not config.ALLOW_SIGNUP:
         fail("signup_closed", 403)
     request.app.state.signups.check(db, "all")
@@ -70,7 +75,18 @@ def register(data: RegisterIn, request: Request, response: Response, db: Session
         db.flush()
     except IntegrityError:
         raise HTTPException(409, "email_taken") from None
+    if data.recovery:
+        keep_email(db, user, data.recovery)
     return sign_in(db, user, response)
+
+
+@router.post("/visit", status_code=201)
+def visit(request: Request, response: Response, db: Session = Depends(get_db)):
+    if not config.VISITS:
+        fail("not_found", 404)
+    request.app.state.visits.check(db, "all")
+    request.app.state.visits.record(db, "all")
+    return sign_in(db, open_visit(db), response)
 
 
 @router.post("/login")

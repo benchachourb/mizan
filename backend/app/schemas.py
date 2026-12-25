@@ -36,11 +36,31 @@ class Body(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200,
+                                         pattern=r"^[A-Za-z0-9._%+'-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")]
+
+
 class RegisterIn(Body):
     shop_name: text(80)
     name: text(80, 0) = ""  # the shop's name when left out
     email: Login
     password: Password
+    recovery: Email | Literal[""] = ""  # where a code goes when the password is forgotten
+
+
+class ForgotIn(Body):
+    email: Login
+
+
+class ResetIn(Body):
+    email: Login
+    code: Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
+    password: Password
+
+
+class RecoveryIn(Body):
+    email: Email
+    password: Annotated[str, Field(max_length=200)]
 
 
 class LoginIn(Body):
